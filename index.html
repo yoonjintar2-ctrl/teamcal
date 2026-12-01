@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팀 공유시트</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%23FFFFFF%22/%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22none%22%20stroke%3D%22%23DCE2EC%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2214%22%20width%3D%2240%22%20height%3D%2236%22%20rx%3D%226%22%20fill%3D%22%23F4F7FB%22%20stroke%3D%22%233B5BFD%22%20stroke-width%3D%222.5%22/%3E%3Cpath%20d%3D%22M12%2025h40%22%20stroke%3D%22%233B5BFD%22%20stroke-width%3D%227%22/%3E%3Cpath%20d%3D%22M25.5%2025v25M38.5%2025v25M12%2033.5h40M12%2042h40%22%20stroke%3D%22%23B9C3D3%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2235%22%20width%3D%2210%22%20height%3D%225.5%22%20rx%3D%221.5%22%20fill%3D%22%23FFC53D%22/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -971,7 +971,7 @@ table.sched tr.today.wx-snow td.c-date{box-shadow:inset 2px 0 0 var(--today-line
 #mview,.mvback{display:none}
 body.mv-on #gridwrap{display:none}
 body.mv-on #mview{display:flex;flex-direction:column;flex:1 1 auto;overflow:auto;background:#F2F3F6}
-body.mv-table .mvback{display:block}
+body.mv-table .mvback{display:none}   /* 모바일도 표만 사용 */
 .mvback{position:fixed;right:14px;bottom:18px;z-index:40;border:none;background:var(--ink);color:#fff;font-weight:700;
   font-size:13.5px;padding:11px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(16,20,28,.3)}
 .mv-top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:8px 10px 6px}
@@ -1033,7 +1033,6 @@ body.mv-table .mvback{display:block}
    상단 메뉴는 두 줄(제목·아이콘 / 탭)로 나누고 누르기 쉽게 크게,
    표는 열 폭을 줄이고 네임카드를 간단히, 편집 창은 아래에서 올라오는 시트로 */
 @media (max-width:760px){
-  :root{--w-date:60px;--w-common:92px;--w-mem:124px;--w-add:28px}
   body{height:100dvh}
   .topbar{flex-wrap:wrap;height:auto;padding:6px 8px 0;gap:4px 6px}
   .teamname{order:1;font-size:15px;max-width:52vw;padding:6px 6px}
@@ -1069,27 +1068,6 @@ body.mv-table .mvback{display:block}
   .subnav{height:auto;padding:8px;gap:6px}
   .subnav .sublabel,.subnav::after{display:none}
   .subnav button{padding:8px 14px;font-size:13.5px}
-  /* 팀 스케줄 표 */
-  #yrNow{display:none!important}
-  .hdlabel{font-size:12px;padding:8px 4px}
-  .nc{min-height:64px;padding:6px 7px}
-  .nc .ints,.nc .pen{display:none}
-  .nc .bust{display:block;width:54px;height:54px;right:-8px;bottom:-10px}
-  .nc .bust.sign{width:78px;height:52px;right:0;bottom:-5px}
-  .nc .l{padding-right:30px}
-  .nc .nm{font-size:13px} .nc .nm em{font-size:10.5px}
-  .nc .tm{font-size:10.5px}
-  #sThead.tall .nc{min-height:74px}
-  .dcell{padding:5px 2px}
-  .dcell .d1{font-size:12px} .dcell .wd{font-size:10.5px} .dcell .d2{font-size:10px}
-  .dcell .wx{font-size:9.5px;letter-spacing:-.5px} .dcell .wx i{font-size:10px;margin-right:0}
-  .hdlabel .wxsrc{display:none}
-  .cell{padding:5px 5px;min-height:34px}
-  .ln{font-size:11.5px;gap:3px;line-height:1.45}
-  .ln.tm{font-size:10.5px}
-  .ln > svg,.ln.tm > svg{flex:0 0 10px;width:10px;height:10px;margin-top:3px}
-  .cell.common .commontx{font-size:12px}
-  .bdcake{top:3px;right:3px}
   /* 편집 팝오버·모달 → 아래에서 올라오는 시트 */
   .pop{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;
     border-radius:16px 16px 0 0;max-height:82dvh;overflow:auto}
@@ -1220,6 +1198,34 @@ body.locked #ov{background:rgba(24,22,30,.58);backdrop-filter:blur(10px)}
 #p-fortune.jjm .biosvg text{fill:#C3B0DC}
 .jjm-mini{flex:0 0 auto;width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;background:radial-gradient(circle at 38% 32%,#fff 0,#E9D8FF 12%,#A98AE6 48%,#3A2470 85%);box-shadow:0 0 22px 6px rgba(150,110,230,.45)}
 .jjm-mini:hover{box-shadow:0 0 30px 10px rgba(170,130,250,.6)}
+
+/* ── 모바일: PC와 같은 화면 · 메뉴 한 줄 · 확대 금지 ── */
+html,body{touch-action:manipulation;-webkit-text-size-adjust:100%}
+table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰에서 빈 칸 눌러도 열리게 */
+@media (max-width:760px){
+  .topbar{flex-wrap:nowrap;height:52px;padding:0 8px;gap:6px}
+  .teamname{display:none}
+  .tbright{order:2;flex:0 0 auto;gap:4px}
+  .tabbar{order:1;display:flex;flex:1 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;padding:0;border-left:none;gap:2px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .tabbar::-webkit-scrollbar{display:none}
+  .tabbar button{flex:0 0 auto;flex-direction:row;gap:4px;padding:7px 10px;font-size:13px;font-weight:500;border-radius:8px;color:var(--tx2)}
+  .tabbar button .tl{display:inline}.tabbar button .ts{display:none}
+  .tabbar .ti{width:15px;height:15px;flex-basis:15px;color:inherit}
+  .tabbar .ti svg{width:15px;height:15px;stroke-width:1.45}
+  .tabbar button.on{background:var(--ink);color:var(--ink-tx);font-weight:700}
+  .tabbar button.on .ti{color:inherit}
+  .tabbar .ddwrap{flex:0 0 auto}
+  /* 오른쪽 버튼은 아이콘만 — 메뉴 줄 자리 확보 */
+  .tbright .histtop,.tbright .inboxbtn{font-size:0;width:34px;height:34px;padding:0;display:inline-grid;place-items:center;position:relative}
+  .tbright .histtop svg,.tbright .inboxbtn svg{width:16px;height:16px;margin:0}
+  .tbright .inboxbtn .ibdg{font-size:10px;position:absolute;top:-4px;right:-4px}
+  .tbright .mebtn.none{font-size:11px;padding:0 7px;width:auto;white-space:nowrap}
+  .tbright .botbtn{display:none}
+  #yrNow{display:none!important}
+  /* 입력칸 16px — 아이폰이 눌렀을 때 자동 확대하지 않게 */
+  input,select,textarea{font-size:16px!important}
+}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
 </head>
@@ -2906,7 +2912,7 @@ function setMvMode(m){
   if(m==='table') setTimeout(function(){ scrollToToday(false); },30);
 }
 function applyMobileView(){
-  var on=isMob()&&mvMode()==='day';
+  var on=false;   /* 모바일도 PC와 같은 표 화면 */
   document.body.classList.toggle('mv-on',on);
   document.body.classList.toggle('mv-table',isMob()&&!on);
   if(on) renderMobile();
@@ -2984,6 +2990,13 @@ $('mvBody').addEventListener('click',function(ev){
     if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5) mvShift(dx<0?1:-1);
   },{passive:true});
 })();
+
+/* 모바일 확대·축소 막기 (iOS 사파리는 viewport 설정을 무시해서 제스처를 직접 막음) */
+(function(){
+  ['gesturestart','gesturechange','gestureend'].forEach(function(n){ document.addEventListener(n,function(e){ e.preventDefault(); },{passive:false}); });
+  document.addEventListener('touchmove',function(e){ if(e.touches&&e.touches.length>1) e.preventDefault(); },{passive:false});
+  var last=0; document.addEventListener('touchend',function(e){ var now=Date.now(); if(now-last<300&&!e.target.closest('input,textarea,select')) e.preventDefault(); last=now; },{passive:false});
+})();
 window.addEventListener('resize',function(){
   var was=document.body.classList.contains('mv-on')||document.body.classList.contains('mv-table');
   if(was!==isMob()) applyMobileView();
@@ -3001,6 +3014,7 @@ var EDIT=null;
 
 function openCell(node){
   var ds=node.dataset.d, mid=node.dataset.m;
+  if(!canEditCell(mid)){ toast('본인 일정만 수정할 수 있어요 — 쪽지·이모지는 칸을 눌러 붙이세요'); return; }
   document.querySelectorAll('.cell.editing').forEach(function(x){x.classList.remove('editing');});
   node.classList.add('editing');
   EDIT={d:ds,m:mid,node:node}; peerSetCell({d:ds,m:mid});
@@ -3423,19 +3437,23 @@ function noteRead(id){
 /* 우클릭 메뉴 → 쪽지 쓰기 */
 $('sTbody').addEventListener('contextmenu',function(ev){
   var td=ev.target.closest('td.c-cell'); if(!td) return;
+  if(!td.querySelector('.cell')) return;
+  ev.preventDefault(); showCellMenu(td,ev.clientX,ev.clientY);
+});
+function showCellMenu(td,cx0,cy0){
   var c=td.querySelector('.cell'); if(!c) return;
-  ev.preventDefault();
+  var ev={clientX:cx0,clientY:cy0};
   var tr0=td.getBoundingClientRect();
   NOTE.ctx={d:c.dataset.d,m:c.dataset.m,td:td,fx:Math.min(.94,Math.max(.06,(ev.clientX-tr0.left)/tr0.width)),fy:Math.min(.9,Math.max(.1,(ev.clientY-tr0.top)/tr0.height))};
   var m=c.dataset.m==='__c__'?null:memberById(c.dataset.m), dd=parseD(c.dataset.d);
   var menu=$('ctxMenu');
   menu.innerHTML='<div class="cm-h">'+(dd.getMonth()+1)+'/'+dd.getDate()+'('+DOW[dd.getDay()]+') · '+esc(m?m.name:'공통 일정')+'</div>'+
     '<button data-cm="note">'+NOTE_ICO.replace('<svg','<svg width="14" height="14"')+' 쪽지 붙이기</button>'+
-    '<button data-cm="edit"><span style="width:14px;text-align:center">✎</span> 일정 편집</button>'+
+    (canEditCell(c.dataset.m)?'<button data-cm="edit"><span style="width:14px;text-align:center">✎</span> 일정 편집</button>':'<div class="cm-h" style="padding-top:0">남의 일정은 쪽지·이모지만 붙일 수 있어요</div>')+
     (S.sb&&MISSING.stickers?'':'<div class="cm-h">이모지 붙이기 · 누른 자리에 붙어요</div><div class="cm-emo">'+STK_SET.map(function(e){ return '<button data-emo="'+e+'" title="'+e+'">'+e+'</button>'; }).join('')+'</div>');
-  menu.style.left=Math.min(window.innerWidth-250,ev.clientX)+'px'; menu.style.top=Math.min(window.innerHeight-260,ev.clientY)+'px';
+  menu.style.left=Math.max(8,Math.min(window.innerWidth-250,ev.clientX))+'px'; menu.style.top=Math.max(8,Math.min(window.innerHeight-300,ev.clientY))+'px';
   menu.classList.add('show');
-});
+}
 $('ctxMenu').addEventListener('click',function(ev){
   ev.stopPropagation();
   var eb=ev.target.closest('[data-emo]'); if(eb&&NOTE.ctx){ $('ctxMenu').classList.remove('show'); stickerAdd(NOTE.ctx,eb.dataset.emo); return; }
@@ -3718,6 +3736,8 @@ function closeBotMenu(){ $('botMenu').classList.remove('show'); }
 $('btnBot').addEventListener('click',function(ev){ ev.stopPropagation(); $('botMenu').classList.contains('show')?closeBotMenu():openBotMenu(); });
 document.addEventListener('click',function(ev){ if(!ev.target.closest('#botMenu')&&!ev.target.closest('#btnBot')) closeBotMenu(); });
 var ADMIN_ID='m_seokjin';
+/* 일정 수정 권한 — 본인 칸과 공통 일정만 (관리자는 전체). 남의 칸은 쪽지·이모지만 */
+function canEditCell(mid){ return mid==='__c__'||(!!S.me&&(mid===S.me||S.me===ADMIN_ID)); }
 function sendWish(text,kind){
   if(!S.me){ toast('접속자를 먼저 선택해 주세요'); return false; }
   var rec={date:today(),member_id:'__wish__',sender_id:S.me,recipient_id:ADMIN_ID,text:(kind?'['+kind+'] ':'')+text};
@@ -3865,7 +3885,10 @@ $('popClear').onclick=clearPop;
 $('sTbody').addEventListener('click',function(ev){
   /* 칸(td) 어디를 눌러도 편집이 열리도록 — 내용이 없는 아래쪽 여백 포함 */
   var td=ev.target.closest('td.c-cell'); if(!td) return;
-  var c=td.querySelector('.cell'); if(c) openCell(c);
+  if(ev.target.closest('.stk,.notestack')) return;
+  var c=td.querySelector('.cell'); if(!c) return;
+  if(!canEditCell(c.dataset.m)){ ev.stopPropagation(); showCellMenu(td,ev.clientX,ev.clientY); return; }
+  openCell(c);
 });
 $('sThead').addEventListener('click',function(ev){
   var p=ev.target.closest('[data-pen]'); if(p){ ev.stopPropagation(); openMember(p.dataset.pen); return; }
