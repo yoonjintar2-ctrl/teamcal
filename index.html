@@ -1226,6 +1226,61 @@ table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰
   /* 입력칸 16px — 아이폰이 눌렀을 때 자동 확대하지 않게 */
   input,select,textarea{font-size:16px!important}
 }
+
+/* ── 2027 신년운세 ── */
+.nyform{max-width:640px;margin:0 auto}
+.nyrow{display:flex;align-items:center;gap:14px;padding:10px 0;border-bottom:1px dashed rgba(232,199,122,.15)}
+.nyrow>label{flex:0 0 92px;font-size:13px;color:#C3B0DC}
+.nyf{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.nyf input[type=date],.nyf input[type=time]{background:rgba(12,6,20,.5);border:1px solid rgba(232,199,122,.3);color:#F6EAFF;border-radius:8px;padding:7px 10px;color-scheme:dark}
+.nyseg{display:inline-flex;border:1px solid rgba(232,199,122,.3);border-radius:999px;overflow:hidden}
+.nyseg button{border:none;background:transparent;color:#C3B0DC;padding:6px 14px;font-size:13px}
+.nyseg button.on{background:#E8C77A;color:#2B1940;font-weight:700}
+.nychk{font-size:12.5px;color:#C3B0DC;display:inline-flex;align-items:center;gap:5px}
+.nyact{display:flex;align-items:center;gap:12px;margin-top:16px}
+.nygo{border:none;border-radius:999px;padding:10px 22px;font-weight:800;color:#2B1940;background:linear-gradient(180deg,#F4DC9C,#D9B25E);box-shadow:0 0 20px rgba(232,199,122,.35)}
+.nylink{border:none;background:none;color:#E8C77A;font-size:12px;text-decoration:underline;padding:0}
+.nygrid{display:grid;grid-template-columns:1.05fr 1fr;gap:14px}
+.nypillars{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 12px}
+.nyp{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px;background:rgba(12,6,20,.35);border:1px solid rgba(232,199,122,.12)}
+.nyp.me{border-color:rgba(232,199,122,.6);box-shadow:0 0 16px rgba(232,199,122,.2)}
+.nyp .lb{font-size:11px;color:#9C86BA;letter-spacing:1px}
+.nyp .tn{font-size:11px;color:#E8C77A}
+.nyp b{display:flex;flex-direction:column;align-items:center;width:58px;padding:6px 0 4px;border-radius:10px;font-size:26px;line-height:1.1;color:#fff;
+  background:color-mix(in srgb,var(--c) 38%,transparent);border:1px solid color-mix(in srgb,var(--c) 70%,transparent);font-family:"Noto Serif KR",serif}
+.nyp b small{font-size:10px;font-family:inherit;color:#EADCF7;margin-top:2px;font-weight:500}
+.nyp b.unk{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.15);color:#7A6A90}
+.nyp i{font-style:normal;font-size:11px;color:#7A6A90}
+.nyel{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.nyel span{display:flex;flex-direction:column;gap:4px;font-size:11px;color:#C3B0DC}
+.nyel b{color:var(--c);font-weight:700;font-size:12px}
+.nyel i,.nybar i{display:block;height:6px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden}
+.nyel em{display:block;height:100%;background:var(--c)}
+.nymeta{margin-top:10px;text-align:right}
+.nyscore{display:flex;align-items:center;gap:16px;margin:4px 0 8px}
+.nyscore .ring{flex:0 0 86px;height:86px;border-radius:50%;display:grid;place-items:center;align-content:center;
+  background:radial-gradient(closest-side,#1d1030 78%,transparent 80% 100%),conic-gradient(#E8C77A calc(var(--p)*1%),rgba(255,255,255,.1) 0)}
+.nyscore .ring b{font-size:26px;color:#F6EAFF;line-height:1}.nyscore .ring small{font-size:10px;color:#9C86BA}
+.nytt{font-size:19px;font-weight:800;color:#F6EAFF;letter-spacing:-.4px}
+.nysam{display:inline-block;margin-top:6px;font-size:11.5px;padding:2px 9px;border-radius:999px;background:rgba(224,122,106,.2);color:#F2B3A8;border:1px solid rgba(224,122,106,.4)}
+.nybody{font-size:13.5px;line-height:1.7;color:#EADCF7;margin:6px 0}
+.nybody.sub{color:#C3B0DC;font-size:13px}
+.nybar{display:grid;grid-template-columns:86px 1fr 30px;align-items:center;gap:8px 10px;padding:7px 0;border-bottom:1px dashed rgba(232,199,122,.12)}
+.nybar span{font-size:13px;color:#EADCF7;font-weight:700}
+.nybar em{display:block;height:100%;background:linear-gradient(90deg,#B896FF,#E8C77A)}
+.nybar b{font-size:13px;color:#E8C77A;text-align:right}
+.nybar p{grid-column:2/4;margin:0;font-size:12.5px;color:#C3B0DC;line-height:1.55}
+.nymchart{display:grid;grid-template-columns:repeat(12,1fr);gap:6px;align-items:end;height:120px;margin:6px 0 12px}
+.nym{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;cursor:default}
+.nym i{width:70%;border-radius:6px 6px 2px 2px;background:linear-gradient(180deg,rgba(184,150,255,.85),rgba(184,150,255,.25))}
+.nym.best i{background:linear-gradient(180deg,#F4DC9C,rgba(232,199,122,.35))}
+.nym.worst i{background:linear-gradient(180deg,rgba(224,122,106,.8),rgba(224,122,106,.25))}
+.nym span{font-size:10.5px;color:#9C86BA}
+.nymlist{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 16px}
+.nymlist div{display:flex;gap:8px;font-size:12.5px;color:#C3B0DC;padding:3px 0}
+.nymlist b{flex:0 0 30px;color:#E8C77A}
+.nyfoot{font-size:11.5px;color:#7A6A90;text-align:center;margin:14px 0 0}
+@media (max-width:760px){ .nygrid{grid-template-columns:1fr} .nyrow{flex-direction:column;align-items:flex-start;gap:6px} .nyrow>label{flex:none} .nyact{flex-wrap:wrap} .nyp b{width:48px;font-size:22px} .nymlist{grid-template-columns:1fr} }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
 </head>
@@ -4758,12 +4813,219 @@ function jjmReveal(){
 }
 document.addEventListener('click',function(ev){ if(ev.target.closest('#jjmOrb')||ev.target.closest('.jjm-hint')) jjmReveal(); if(ev.target.closest('[data-jjagain]')){ FT.seen=false; renderFortune(); } });
 document.addEventListener('keydown',function(ev){ if((ev.key==='Enter'||ev.key===' ')&&document.activeElement&&document.activeElement.id==='jjmOrb'){ ev.preventDefault(); jjmReveal(); } });
+/* ── 사주 계산 엔진 (2027 신년운세) ── */
+/* ── 사주 계산 · 2027 정미년 신년운세 ── (재미로 보는 운세 — 전통 명리 규칙으로 계산) */
+var SJ={
+  GAN:['갑','을','병','정','무','기','경','신','임','계'],
+  GANH:['甲','乙','丙','丁','戊','己','庚','辛','壬','癸'],
+  JI:['자','축','인','묘','진','사','오','미','신','유','술','해'],
+  JIH:['子','丑','寅','卯','辰','巳','午','未','申','酉','戌','亥'],
+  DDI:['쥐','소','호랑이','토끼','용','뱀','말','양','원숭이','닭','개','돼지'],
+  GE:[0,0,1,1,2,2,3,3,4,4],                       /* 천간 오행: 0목 1화 2토 3금 4수 */
+  JE:[4,2,0,0,2,1,1,2,3,3,2,4],                   /* 지지 오행 */
+  JMAIN:[9,5,0,1,4,2,3,5,6,7,4,8],                /* 지지 본기(천간 번호) */
+  EL:['목','화','토','금','수'], ELH:['木','火','土','金','水'],
+  ELC:['#7FB77E','#E07A6A','#D9B45A','#B9BEC6','#6A8FD0']
+};
+function sjJD(y,m,d,h){ if(m<=2){y--;m+=12;} var A=Math.floor(y/100),B=2-A+Math.floor(A/4);
+  return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+(h||0)/24+B-1524.5; }
+/* 태양 겉보기 황경 (Meeus 저정밀, ±0.01°) */
+function sjSunLon(jd){ var T=(jd-2451545)/36525, r=Math.PI/180;
+  var L0=280.46646+36000.76983*T+.0003032*T*T, M=357.52911+35999.05029*T-.0001537*T*T;
+  var C=(1.914602-.004817*T-.000014*T*T)*Math.sin(M*r)+(.019993-.000101*T)*Math.sin(2*M*r)+.000289*Math.sin(3*M*r);
+  var om=125.04-1934.136*T, l=L0+C-.00569-.00478*Math.sin(om*r); return ((l%360)+360)%360; }
+/* 한국 음력 → 양력 (브라우저 내장 단기력으로 찾기) */
+function sjLunarToSolar(y,m,d,leap){
+  var f; try{ f=new Intl.DateTimeFormat('ko-KR-u-ca-dangi',{year:'numeric',month:'numeric',day:'numeric'}); }catch(e){ return null; }
+  var dt=new Date(y,0,15);
+  for(var i=0;i<420;i++,dt.setDate(dt.getDate()+1)){
+    var ps=f.formatToParts(dt), ry=0, mo='', da=0;
+    ps.forEach(function(p){ if(p.type==='relatedYear'||p.type==='year') ry=ry||parseInt(p.value,10); if(p.type==='month') mo=p.value; if(p.type==='day') da=parseInt(p.value,10); });
+    var lp=/윤/.test(mo), mn=parseInt(mo.replace(/[^0-9]/g,''),10);
+    if(ry===y&&mn===m&&da===d&&lp===!!leap) return {y:dt.getFullYear(),m:dt.getMonth()+1,d:dt.getDate()};
+  }
+  return null;
+}
+/* 4주 계산 — 입력: 양력 y,m,d, 시각(분, 없으면 null). 한국 표준시 기준 */
+function sjPillars(y,m,d,mins){
+  var hh=mins==null?12:mins/60, jd=sjJD(y,m,d,hh-9);        /* KST→UTC */
+  var lon=sjSunLon(jd);
+  /* 연주: 입춘(황경 315°) 전이면 전년도 */
+  var yy=y; if(m===1||(m===2&&lon>=285&&lon<315)) yy=y-1;
+  var ys=((yy-4)%10+10)%10, yb=((yy-4)%12+12)%12;
+  /* 월주: 寅월=입춘(315°)부터 30°마다 */
+  var k=Math.floor((((lon-315)%360)+360)%360/30);              /* 0=寅 … 11=丑 */
+  var mb=(k+2)%12, ms=((ys%5)*2+2+k)%10;
+  /* 일주: 율리우스일 (23시 이후는 다음날로 — 야자시 미적용, 조자시 기준) */
+  var dj=Math.floor(sjJD(y,m,d,0)+.5)+(mins!=null&&mins>=23*60?1:0);
+  var ds=(dj+9)%10, db=(dj+1)%12;
+  var P=[[ys,yb],[ms,mb],[ds,db]];
+  if(mins!=null){ var hb=Math.floor(((mins+60)%1440)/120), hs=((ds%5)*2+hb)%10; P.push([hs,hb]); } else P.push(null);
+  return P;
+}
+function sjTen(dayStem,s){                 /* 십신 */
+  var de=SJ.GE[dayStem], te=SJ.GE[s], same=(dayStem%2)===(s%2), r=(te-de+5)%5;
+  return [['비견','겁재'],['식신','상관'],['편재','정재'],['편관','정관'],['편인','정인']][r][same?0:1];
+}
+function sjGroup(t){ return {비견:'비겁',겁재:'비겁',식신:'식상',상관:'식상',편재:'재성',정재:'재성',편관:'관성',정관:'관성',편인:'인성',정인:'인성'}[t]; }
+var SJ_MI=7;   /* 未 */
+function sjRel(b,x){                        /* 지지 x 와 b 의 관계 */
+  var out=[], pair=function(a,c){ return (b===a&&x===c)||(b===c&&x===a); };
+  if((b+6)%12===x) out.push('충');
+  if(pair(0,1)||pair(2,11)||pair(3,10)||pair(4,9)||pair(5,8)||pair(6,7)) out.push('합');
+  var sam=[[8,0,4],[2,6,10],[5,9,1],[11,3,7]]; sam.forEach(function(g){ if(g.indexOf(b)>=0&&g.indexOf(x)>=0&&b!==x) out.push('삼합'); });
+  if((b===1||b===10||b===7)&&(x===1||x===10||x===7)&&b!==x) out.push('형');
+  if(pair(0,7)||pair(1,6)||pair(2,5)||pair(3,4)||pair(8,11)||pair(9,10)) out.push('해');
+  if(pair(0,7)||pair(1,6)||pair(2,9)||pair(3,8)||pair(4,11)||pair(5,10)) out.push('원진');
+  return out;
+}
+function sjSamjae(yb){ var g=[[8,0,4,[2,3,4]],[2,6,10,[8,9,10]],[5,9,1,[11,0,1]],[11,3,7,[5,6,7]]];
+  for(var i=0;i<g.length;i++) if(g[i].slice(0,3).indexOf(yb)>=0){ var at=g[i][3].indexOf(SJ_MI); return at<0?null:['들삼재','눌삼재','날삼재'][at]; } return null; }
+
+/* 해석 문장 */
+var SJ_TXT={
+  비겁:{t:'내 편이 늘고 자립심이 커지는 해',g:'혼자 끌고 가던 일에 함께할 사람이 생깁니다. 독립·창업·새 팀 같은 "내 판"을 만들기 좋지만, 돈과 공을 나눠야 하는 일도 함께 옵니다.',m:'동료와 함께 움직이면 힘이 납니다',
+    money:'들어오는 만큼 나가는 흐름 — 동업·보증·빌려주는 돈은 조심',work:'팀을 이끌거나 독립하는 기회. 경쟁자도 함께 늘어요',love:'친구 같은 인연이 연인으로 — 다만 경쟁자 주의',study:'스터디·모임으로 함께 공부하면 효과가 큽니다'},
+  식상:{t:'재능이 밖으로 드러나는 표현의 해',g:'아이디어와 말, 결과물이 잘 나오는 해입니다. 기획·콘텐츠·영업처럼 "보여주는 일"에서 성과가 납니다. 말이 앞서 구설이 생기지 않게만 조심하세요.',m:'아이디어를 바로 꺼내 보세요',
+    money:'내 재능이 돈으로 바뀌는 해 — 부업·성과급 기대',work:'기획·발표에서 존재감이 커집니다. 윗사람과 마찰만 조심',love:'표현할수록 잘 풀려요. 먼저 다가가면 인연이 닿습니다',study:'배운 걸 써먹는 실전형 공부가 잘 맞습니다'},
+  재성:{t:'결과와 돈이 손에 잡히는 해',g:'움직인 만큼 결과가 손에 쥐어지는 해입니다. 계약·매출·투자처럼 "숫자"로 남는 일이 늘어요. 욕심이 커질 때 무리하지 않으면 실속이 큽니다.',m:'실속을 챙기기 좋은 달',
+    money:'재물운이 가장 뚜렷한 해 — 수입 증가, 다만 큰 투자는 나눠서',work:'성과가 숫자로 드러나 평가가 좋아집니다',love:'현실적인 인연이 들어오는 해',study:'자격증보다 바로 돈이 되는 기술 쪽이 유리'},
+  관성:{t:'책임과 자리가 커지는 해',g:'직장·조직에서 역할이 커지고 이름이 알려지는 해입니다. 승진·이직·중요 프로젝트 제안이 올 수 있어요. 대신 부담과 압박도 따라오니 체력 관리가 관건입니다.',m:'책임 있는 자리가 들어옵니다',
+    money:'월급·고정 수입이 안정되는 쪽 — 큰 횡재보다 꾸준함',work:'승진·발탁·이직 제안 운. 규칙과 마감을 지키면 크게 인정받아요',love:'믿음직하고 든든한 인연',study:'시험·자격·공식 평가에 강한 해'},
+  인성:{t:'배우고 도움 받는 문서의 해',g:'윗사람의 도움과 공부운, 문서운이 들어오는 해입니다. 계약서·자격증·부동산처럼 "서류"로 남는 일이 유리합니다. 생각이 많아져 실행이 늦어지지 않게만 하세요.',m:'도와주는 사람이 나타납니다',
+    money:'문서·계약으로 얻는 재물 — 집·계약 관련 운이 좋아요',work:'든든한 윗사람 덕을 봅니다. 교육·연수 기회도',love:'편안하고 챙겨주는 인연, 가족의 지지',study:'공부운이 가장 좋은 해 — 시험·자격증 도전 추천'}
+};
+var SJ_MONTH={비견:'협력이 힘이 되는 달',겁재:'지출·경쟁 주의',식신:'아이디어가 술술',상관:'말조심, 대신 표현력 최고',편재:'뜻밖의 수입 기회',정재:'꼬박꼬박 실속',편관:'압박 속 기회',정관:'인정받는 달',편인:'직감이 맞는 달',정인:'도움·문서운'};
+var SJ_HEALTH=['간·눈·근육 (스트레칭)','심장·혈압·수면 (열 관리)','위장·소화 (규칙적인 식사)','폐·호흡기·피부 (건조 주의)','신장·방광·허리 (몸을 따뜻하게)'];
+var SJ_LUCK=[{c:'초록',n:'3·8',d:'동쪽'},{c:'빨강',n:'2·7',d:'남쪽'},{c:'노랑',n:'5·10',d:'가운데'},{c:'흰색',n:'4·9',d:'서쪽'},{c:'남색',n:'1·6',d:'북쪽'}];
+
+function sjNewYear(inp){
+  var sol=inp.cal==='lunar'?sjLunarToSolar(inp.y,inp.m,inp.d,inp.leap):{y:inp.y,m:inp.m,d:inp.d};
+  if(!sol) return {err:'음력 날짜를 찾지 못했어요. 윤달 여부를 확인해 주세요.'};
+  var P=sjPillars(sol.y,sol.m,sol.d,inp.mins), ds=P[2][0], db=P[2][1], de=SJ.GE[ds];
+  /* 오행 분포 (천간 + 지지 본기) */
+  var cnt=[0,0,0,0,0]; P.forEach(function(p){ if(!p) return; cnt[SJ.GE[p[0]]]++; cnt[SJ.JE[p[1]]]++; });
+  var sup=cnt[de]+cnt[(de+4)%5], tot=cnt.reduce(function(a,b){return a+b;},0), strong=sup>=tot/2;
+  /* 2027 정미년 */
+  var tY=sjTen(ds,3), tB=sjTen(ds,SJ.JMAIN[SJ_MI]), gY=sjGroup(tY), gB=sjGroup(tB);
+  var good=strong?['식상','재성','관성']:['인성','비겁'];
+  var fav=function(g){ return good.indexOf(g)>=0; };
+  var relD=sjRel(db,SJ_MI), relY=sjRel(P[0][1],SJ_MI), sam=sjSamjae(P[0][1]);
+  var score=62+(fav(gY)?10:-6)+(fav(gB)?8:-4);
+  if(relD.indexOf('합')>=0||relD.indexOf('삼합')>=0) score+=6;
+  if(relD.indexOf('충')>=0) score-=10; if(relD.indexOf('형')>=0) score-=5; if(relD.indexOf('원진')>=0||relD.indexOf('해')>=0) score-=3;
+  if(sam) score-=3;
+  score=Math.max(35,Math.min(95,score));
+  var cat=function(groups,base){ var s=base; [gY,gB].forEach(function(g,i){ if(groups.indexOf(g)>=0) s+=fav(g)?(i?9:12):(i?3:5); }); return Math.max(30,Math.min(96,Math.round(s+(score-62)*.5))); };
+  var male=inp.sex==='m';
+  var scores={money:cat(['재성','식상'],58),work:cat(['관성','인성'],58),love:cat(male?['재성','식상']:['관성','재성'],56),study:cat(['인성','식상'],56),health:Math.max(35,Math.min(92,72-(de===3||de===4?10:0)-(relD.indexOf('충')>=0?8:0)+(strong?4:-2)))};
+  /* 용신(행운의 오행) — 신강이면 기운을 빼주는 쪽, 신약이면 도와주는 쪽 중 사주에 적은 것 */
+  var cand=strong?[(de+1)%5,(de+2)%5,(de+3)%5]:[(de+4)%5,de];
+  cand.sort(function(a,b){ return cnt[a]-cnt[b]; }); var luck=cand[0];
+  /* 월별 (양력 1~12월 중순 기준 월주) */
+  var MP=[[7,1],[8,2],[9,3],[0,4],[1,5],[2,6],[3,7],[4,8],[5,9],[6,10],[7,11],[8,0]];
+  var months=MP.map(function(mp,i){
+    var t=sjTen(ds,mp[0]), g=sjGroup(t), r=sjRel(db,mp[1]), s=60+(fav(g)?14:-4);
+    if(r.indexOf('합')>=0||r.indexOf('삼합')>=0) s+=8; if(r.indexOf('충')>=0) s-=14; if(r.indexOf('형')>=0) s-=6;
+    s=Math.max(25,Math.min(98,s));
+    return {m:i+1,p:SJ.GAN[mp[0]]+SJ.JI[mp[1]],t:t,s:s,txt:SJ_MONTH[t]+(r.indexOf('충')>=0?' · 변동·이동수 조심':r.indexOf('합')>=0||r.indexOf('삼합')>=0?' · 좋은 만남':'')};
+  });
+  var best=months.slice().sort(function(a,b){return b.s-a.s;}).slice(0,2).map(function(x){return x.m;}).sort(function(a,b){return a-b;});
+  var worst=months.slice().sort(function(a,b){return a.s-b.s;})[0].m;
+  var T1=SJ_TXT[gY], T2=SJ_TXT[gB];
+  var relTxt=relD.indexOf('충')>=0?'올해 기운이 내 일지와 부딪혀(축미충) 이사·이직·부서 이동 같은 변화가 생기기 쉬워요. 변화를 미리 계획하면 오히려 기회가 됩니다.'
+     :relD.indexOf('합')>=0?'올해 기운이 내 일지와 합(오미합)을 이뤄 귀인과 좋은 인연이 들어오는 해입니다.'
+     :relD.indexOf('삼합')>=0?'올해 기운이 내 일지와 삼합을 이뤄 사람·일이 자연스럽게 모여드는 해입니다.'
+     :relD.indexOf('형')>=0?'올해 기운과 일지가 형(刑)을 이뤄 서류·법적 문제, 작은 다툼에 주의가 필요해요.'
+     :relD.indexOf('원진')>=0||relD.indexOf('해')>=0?'가까운 사이에서 오해가 생기기 쉬우니 말 한마디를 아끼면 좋아요.':'';
+  return {sol:sol,P:P,cnt:cnt,strong:strong,de:de,ds:ds,tY:tY,tB:tB,gY:gY,gB:gB,score:score,scores:scores,months:months,best:best,worst:worst,
+    sam:sam,relY:relY,luck:luck,
+    title:T1.t, body:T1.g+(gB!==gY?' 여기에 '+{비겁:'내 편과 자립',식상:'표현과 재능',재성:'재물과 결과',관성:'책임과 자리',인성:'배움과 문서'}[gB]+'의 기운도 함께 들어옵니다.':''), relTxt:relTxt,
+    money:T1.money, work:T1.work, love:T1.love+(((male&&(gY==='재성'||gB==='재성'))||(!male&&(gY==='관성'||gB==='관성')))?' — 연애·결혼운이 특히 강한 해예요':''), study:T1.study, health:SJ_HEALTH[(de+3)%5===1?3:de]};
+}
+
+/* ── 2027 신년운세 화면 ── */
+var NY_LS=LS+'.ny.';
+function nyGet(m){ try{ return JSON.parse(localStorage.getItem(NY_LS+m.id)||'null'); }catch(e){ return null; } }
+function nySet(m,v){ try{ localStorage.setItem(NY_LS+m.id,JSON.stringify(v)); }catch(e){} }
+function nySeg(){ return '<div class="ftseg"><button data-ft="0" class="'+(!FT.ny&&!FT.off?'on':'')+'">오늘</button><button data-ft="1" class="'+(!FT.ny&&FT.off?'on':'')+'">내일</button><button data-ft="ny" class="'+(FT.ny?'on':'')+'">2027 신년운세</button></div>'; }
+function nyForm(m,v){
+  var bp=birthParts((m.profile||{}).birth)||{};
+  v=v||{cal:'solar',y:bp.y||'',m:bp.m||'',d:bp.d||'',leap:false,time:'',sex:''};
+  var ds=v.y&&v.m&&v.d?(v.y+'-'+('0'+v.m).slice(-2)+'-'+('0'+v.d).slice(-2)):'';
+  return '<div class="ftbox nyform"><h4>✦ 2027 정미년(丁未年) 신년운세<span class="s">생년월일과 태어난 시간으로 사주를 세워 봅니다</span></h4>'+
+    '<div class="nyrow"><label>생년월일</label><div class="nyf"><input type="date" id="nyD" value="'+ds+'" min="1930-01-01" max="2026-12-31">'+
+      '<div class="nyseg" data-g="cal"><button data-v="solar" class="'+(v.cal!=='lunar'?'on':'')+'">양력</button><button data-v="lunar" class="'+(v.cal==='lunar'?'on':'')+'">음력</button></div>'+
+      '<label class="nychk"><input type="checkbox" id="nyLeap"'+(v.leap?' checked':'')+'> 윤달</label></div></div>'+
+    '<div class="nyrow"><label>태어난 시간</label><div class="nyf"><input type="time" id="nyT" value="'+esc(v.time||'')+'"'+(v.time===''&&v.tUnknown?' disabled':'')+'>'+
+      '<label class="nychk"><input type="checkbox" id="nyTU"'+(v.tUnknown?' checked':'')+'> 시간 모름</label></div></div>'+
+    '<div class="nyrow"><label>성별</label><div class="nyf"><div class="nyseg" data-g="sex"><button data-v="m" class="'+(v.sex==='m'?'on':'')+'">남</button><button data-v="f" class="'+(v.sex==='f'?'on':'')+'">여</button></div></div></div>'+
+    '<div class="nyact"><button class="nygo" id="nyGo">✦ 2027년 운세 보기</button><span class="hint">입력한 정보는 이 브라우저에만 저장돼요</span></div></div>';
+}
+function nyRead(){
+  var d=($('nyD').value||'').split('-'), cal=(el('.nyseg[data-g="cal"] .on')||{}).dataset, sx=(el('.nyseg[data-g="sex"] .on')||{}).dataset;
+  if(d.length<3){ toast('생년월일을 넣어 주세요'); return null; }
+  if(!sx||!sx.v){ toast('성별을 골라 주세요'); return null; }
+  var tu=$('nyTU').checked, tm=$('nyT').value;
+  if(!tu&&!tm){ toast('태어난 시간을 넣거나 "시간 모름"을 눌러 주세요'); return null; }
+  return {cal:cal&&cal.v==='lunar'?'lunar':'solar',y:+d[0],m:+d[1],d:+d[2],leap:$('nyLeap').checked,time:tu?'':tm,tUnknown:tu,sex:sx.v};
+}
+function nyResult(m,v){
+  var mins=v.time?(+v.time.split(':')[0])*60+(+v.time.split(':')[1]):null;
+  var r=sjNewYear({cal:v.cal,y:v.y,m:v.m,d:v.d,leap:v.leap,mins:mins,sex:v.sex});
+  if(r.err) return '<div class="ftbox"><div class="hint">'+esc(r.err)+'</div><button class="nygo" data-nyedit="1">정보 다시 넣기</button></div>';
+  var G=SJ.GAN,J=SJ.JI,GH=SJ.GANH,JH=SJ.JIH;
+  var col=function(p,lb,isDay){
+    if(!p) return '<div class="nyp"><span class="lb">'+lb+'</span><b class="g unk">?</b><b class="j unk">?</b><i>시간 모름</i></div>';
+    var ge=SJ.GE[p[0]], je=SJ.JE[p[1]];
+    return '<div class="nyp'+(isDay?' me':'')+'"><span class="lb">'+lb+'</span>'+
+      '<span class="tn">'+(isDay?'나 (일간)':sjTen(r.ds,p[0]))+'</span>'+
+      '<b class="g" style="--c:'+SJ.ELC[ge]+'">'+GH[p[0]]+'<small>'+G[p[0]]+' · '+SJ.EL[ge]+'</small></b>'+
+      '<b class="j" style="--c:'+SJ.ELC[je]+'">'+JH[p[1]]+'<small>'+J[p[1]]+' · '+SJ.EL[je]+'</small></b>'+
+      '<span class="tn">'+sjTen(r.ds,SJ.JMAIN[p[1]])+'</span></div>';
+  };
+  var tot=r.cnt.reduce(function(a,b){return a+b;},0)||1;
+  var bar=function(lbl,s,txt){ return '<div class="nybar"><span>'+lbl+'</span><i><em style="width:'+s+'%"></em></i><b>'+s+'</b><p>'+esc(txt)+'</p></div>'; };
+  var lk=SJ_LUCK[r.luck], bd=r.sol;
+  var mx=Math.max.apply(null,r.months.map(function(x){return x.s;}));
+  return '<div class="nygrid">'+
+    '<div class="ftbox nysaju"><h4>✦ 사주 원국<span class="s">'+(v.cal==='lunar'?'음력 '+v.y+'.'+v.m+'.'+v.d+(v.leap?'(윤)':'')+' → ':'')+'양력 '+bd.y+'.'+bd.m+'.'+bd.d+(v.time?' '+v.time:'')+' · '+SJ.DDI[r.P[0][1]]+'띠 · '+(r.strong?'신강':'신약')+'</span></h4>'+
+      '<div class="nypillars">'+col(r.P[3],'시주')+col(r.P[2],'일주',true)+col(r.P[1],'월주')+col(r.P[0],'연주')+'</div>'+
+      '<div class="nyel">'+r.cnt.map(function(c,i){ return '<span style="--c:'+SJ.ELC[i]+'"><b>'+SJ.ELH[i]+' '+SJ.EL[i]+'</b><i><em style="width:'+Math.round(c/tot*100)+'%"></em></i>'+c+'</span>'; }).join('')+'</div>'+
+      '<div class="nymeta"><button class="nylink" data-nyedit="1">정보 수정</button></div></div>'+
+    '<div class="ftbox nytotal"><h4>✦ 2027 정미년 총운<span class="s">올해 천간 丁 = '+r.tY+' · 지지 未 = '+r.tB+'</span></h4>'+
+      '<div class="nyscore"><div class="ring" style="--p:'+r.score+'"><b>'+r.score+'</b><small>/100</small></div>'+
+      '<div><div class="nytt">'+esc(r.title)+'</div>'+(r.sam?'<span class="nysam">'+r.sam+' — 무리한 확장보다 다지기</span>':'')+'</div></div>'+
+      '<p class="nybody">'+esc(r.body)+'</p>'+(r.relTxt?'<p class="nybody sub">'+esc(r.relTxt)+'</p>':'')+
+      '<div class="ftlucky"><span>🎨 행운의 색 '+lk.c+'</span><span>🔢 '+lk.n+'</span><span>🧭 '+lk.d+'</span><span>✦ 좋은 달 '+r.best.join('·')+'월</span><span>☂ 조심할 달 '+r.worst+'월</span></div></div>'+
+    '<div class="ftbox nycats"><h4>✦ 분야별 운세</h4>'+
+      bar('재물운',r.scores.money,r.money)+bar('직장·사업운',r.scores.work,r.work)+bar('애정·인연운',r.scores.love,r.love)+bar('학업·문서운',r.scores.study,r.study)+bar('건강운',r.scores.health,'챙길 곳: '+r.health)+'</div>'+
+    '<div class="ftbox nymonths"><h4>✦ 월별 흐름<span class="s">막대에 마우스를 올리면 그 달 한마디</span></h4>'+
+      '<div class="nymchart">'+r.months.map(function(x){ return '<div class="nym'+(r.best.indexOf(x.m)>=0?' best':x.m===r.worst?' worst':'')+'" title="'+x.m+'월 ('+x.p+'월) · '+x.t+' — '+esc(x.txt)+'"><i style="height:'+Math.round(x.s/mx*100)+'%"></i><span>'+x.m+'월</span></div>'; }).join('')+'</div>'+
+      '<div class="nymlist">'+r.months.map(function(x){ return '<div><b>'+x.m+'월</b><span>'+esc(x.txt)+'</span></div>'; }).join('')+'</div></div>'+
+  '</div><p class="nyfoot">전통 명리 규칙(절기 기준 월주·입춘 기준 연주·십신·충합)으로 계산한 재미용 운세예요. 태어난 시간은 한국 표준시 기준이며 진태양시 보정은 하지 않습니다.</p>';
+}
+function renderNewYear(m,box){
+  var v=nyGet(m), body=(!v||FT.nyEdit)?nyForm(m,v):nyResult(m,v);
+  box.innerHTML='<div class="ftpage jjm-in">'+
+    '<div class="fthero"><button class="jjm-mini" data-jjagain="1" title="구슬 다시 보기"></button><div class="bustbig">'+bustHtml(m,72)+'</div>'+
+      '<div style="flex:1;min-width:0"><div class="who">'+esc(m.name)+'님의 2027년 신년운세</div>'+
+      '<div class="one"><em>정미년(丁未年)</em> — 붉은 양의 해, 불(火)과 흙(土)의 기운이 강한 한 해</div></div>'+nySeg()+'</div>'+body+'</div>';
+}
+document.addEventListener('click',function(ev){
+  if(!ev.target.closest('#ftBody')) return;
+  var sb=ev.target.closest('.nyseg button'); if(sb){ sb.parentNode.querySelectorAll('button').forEach(function(x){x.classList.toggle('on',x===sb);}); return; }
+  if(ev.target.closest('#nyGo')){ var m=meMember(), v=nyRead(); if(!m||!v) return; nySet(m,v); FT.nyEdit=false; renderFortune(); return; }
+  if(ev.target.closest('[data-nyedit]')){ FT.nyEdit=true; renderFortune(); }
+});
+document.addEventListener('change',function(ev){ if(ev.target&&ev.target.id==='nyTU'){ $('nyT').disabled=ev.target.checked; if(ev.target.checked) $('nyT').value=''; } });
 function renderFortune(){
   var box=$('ftBody'); if(!box) return;
   var pnl=$('p-fortune'); if(pnl) pnl.classList.add('jjm');
   var m=meMember();
   if(!m){ box.innerHTML='<div class="hint">로그인하면 내 운세를 볼 수 있어요.</div>'; return; }
   if(!FT.seen){ box.innerHTML=jjmScene(m); return; }
+  if(FT.ny){ renderNewYear(m,box); return; }
   var ds=FT.off?fmt(addDays(parseD(today()),1)):today(), lbl=FT.off?'내일':'오늘';
   var d=ftData(m,ds), t=d.tarot, dt=parseD(ds);
   var tip=d.rev?t[5]:t[4];
@@ -4771,7 +5033,7 @@ function renderFortune(){
     '<div class="fthero"><button class="jjm-mini" data-jjagain="1" title="구슬 다시 보기"></button><div class="bustbig">'+bustHtml(m,72)+'</div>'+
       '<div style="flex:1;min-width:0"><div class="who">'+esc(m.name)+'님의 '+lbl+' 운세 · '+(dt.getMonth()+1)+'/'+dt.getDate()+' ('+DOW[dt.getDay()]+')</div>'+
       '<div class="one"><em>'+d.level+'</em> — '+esc(tip)+'</div></div>'+
-      '<div class="ftseg"><button data-ft="0" class="'+(FT.off?'':'on')+'">오늘</button><button data-ft="1" class="'+(FT.off?'on':'')+'">내일 운세 보기</button></div></div>'+
+      nySeg()+'</div>'+
     '<div class="ftcols">'+
       '<div class="ftbox"><h4>🃏 타로<span class="s">메이저 아르카나 한 장</span></h4><div class="tarot">'+
         '<div class="tcard'+(d.rev?' rev':'')+'"><span class="no">'+['0','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX','XXI'][t[0]]+'</span>'+
@@ -4789,7 +5051,8 @@ function renderFortune(){
 }
 document.addEventListener('click',function(ev){
   var b=ev.target.closest('[data-ft]'); if(!b||!b.closest('#ftBody')) return;
-  FT.off=+b.dataset.ft; renderFortune();
+  if(b.dataset.ft==='ny'){ FT.ny=true; FT.nyEdit=false; } else { FT.ny=false; FT.off=+b.dataset.ft; }
+  renderFortune();
 });
 
 function renderGB(id){
