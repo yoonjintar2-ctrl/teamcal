@@ -2673,8 +2673,10 @@ function wxfxKill(id){
   if(o.el&&o.el.parentNode) o.el.parentNode.removeChild(o.el);
   delete WXFX.on[id];
 }
+var WXFX_OFF=true;   /* 날씨 이펙트(비·눈) 끔 — 정신없어서 사용 안 함 (2026-12-02) */
 function wxfxTargets(){
   var list=[];
+  if(WXFX_OFF) return list;
   if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches) return list;
   var mob=document.body.classList.contains('mv-on');
   if(mob){
