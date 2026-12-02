@@ -6852,7 +6852,19 @@ function askWhoIfNeeded(){ GATE.ready=true; gateCheck(); }
 var GATE={ready:false};
 var AUTH_KEY=LS+'.auth';
 if(S.auth===undefined) S.auth=null;
-function myToken(){ try{ return JSON.parse(localStorage.getItem(AUTH_KEY)||'null'); }catch(err){ return null; } }
+/* 로그인 유지 — 브라우저 저장소 + 이 사이트 전용 쿠키(1년) 두 곳에 저장.
+   같은 주소(github.io)의 다른 사이트가 저장소를 지워도 쿠키에서 되살립니다. */
+var AUTH_CK='teamws_auth';
+function ckPath(){ var p=location.pathname; return p.slice(0,p.lastIndexOf('/')+1)||'/'; }
+function authCookieSet(v){ try{ document.cookie=AUTH_CK+'='+(v?encodeURIComponent(JSON.stringify(v)):'')+';path='+ckPath()+';max-age='+(v?60*60*24*400:0)+';SameSite=Lax'+(location.protocol==='https:'?';Secure':''); }catch(err){} }
+function authCookieGet(){ try{ var m=document.cookie.match(new RegExp('(?:^|; )'+AUTH_CK+'=([^;]*)')); return m&&m[1]?JSON.parse(decodeURIComponent(m[1])):null; }catch(err){ return null; } }
+function myToken(){
+  var t=null; try{ t=JSON.parse(localStorage.getItem(AUTH_KEY)||'null'); }catch(err){}
+  if(t) { if(!authCookieGet()) authCookieSet(t); return t; }
+  t=authCookieGet();
+  if(t){ try{ localStorage.setItem(AUTH_KEY,JSON.stringify(t)); if(!localStorage.getItem(LS+'.me')) localStorage.setItem(LS+'.me',t.id); }catch(err){} }
+  return t;
+}
 function authed(){
   var m=meMember(), t=myToken();
   if(!m||!t||t.id!==m.id) return false;
@@ -6862,6 +6874,7 @@ function authed(){
 function gateCheck(){
   if(!GATE.ready) return;
   if(S.me==='sheet'||S.me==='auto') return;
+  if(!S.me){ var tk=myToken(); if(tk&&memberById(tk.id)){ S.me=tk.id; try{ localStorage.setItem(LS+'.me',tk.id); }catch(err){} renderMe(); } }
   if(!S.members.length){ document.body.classList.remove('locked'); return; }
   var ok=authed();
   document.body.classList.toggle('locked',!ok);
@@ -6943,12 +6956,14 @@ async function pwSubmit(){
 }
 function loginDone(id,h){
   try{ localStorage.setItem(AUTH_KEY,JSON.stringify({id:id,h:h})); }catch(err){}
+  authCookieSet({id:id,h:h});
   setMe(id); document.body.classList.remove('locked');
   $('mWho').classList.remove('show'); if(!anyModal()) $('ov').classList.remove('show');
   renderAll();
 }
 function logout(){
   try{ localStorage.removeItem(AUTH_KEY); }catch(err){}
+  authCookieSet(null);
   S.me=null; saveLocal(); presenceTrack(); renderMe(); renderBell(); renderAll();
   WHO.mode='pick'; WHO.target=null; drawWho();
   document.body.classList.add('locked');
