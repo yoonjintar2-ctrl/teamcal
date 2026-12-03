@@ -788,6 +788,8 @@ table.data tr.picked td{background:#EDF1FF}
 .pav:first-child{margin-left:0}
 .pav:hover{transform:translateY(-2px);z-index:3}
 .pav img{position:absolute;left:50%;top:52%;width:150%;height:150%;transform:translate(-50%,-38%);object-fit:contain}
+#presence .pav.idle{border-color:#C9CED4;background:#F1F3F5}
+#presence .pav.idle img{filter:grayscale(1);opacity:.45}
 .pav.more{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--tx2);border-color:#D4D9DF}
 .pav .dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#1DAE67;
   box-shadow:0 0 0 2px #fff}
@@ -2407,7 +2409,25 @@ function presenceStart(){
 }
 function presenceTrack(){
   if(!S.pres) return;
-  try{ var pr=S.pres.track({mid:S.me||null,at:Date.now(),cell:PEER.tab==='schedule'?(PEER.my||null):null,tab:PEER.tab||'schedule',bot:BOT.on?BOT.label:null}); if(pr&&pr.catch) pr.catch(function(){}); }catch(err){}
+  IDLE.sent=Date.now();
+  try{ var pr=S.pres.track({mid:S.me||null,at:Date.now(),act:IDLE.last,cell:PEER.tab==='schedule'?(PEER.my||null):null,tab:PEER.tab||'schedule',bot:BOT.on?BOT.label:null}); if(pr&&pr.catch) pr.catch(function(){}); }catch(err){}
+}
+/* ── 자리 비움 — 30분 넘게 마우스·키보드·터치가 없으면 접속자 아바타를 흐리게 ── */
+var IDLE={last:Date.now(),sent:0,MIN:30};
+(function(){
+  var bump=function(){ var n=Date.now(), was=n-IDLE.last; IDLE.last=n;
+    /* 활동 중이면 1분에 한 번만 갱신, 자리 비움에서 돌아오면 즉시 */
+    if(was>IDLE.MIN*60000*0.9||n-IDLE.sent>60000) presenceTrack(); };
+  ['mousemove','mousedown','keydown','touchstart','wheel'].forEach(function(e){ window.addEventListener(e,bump,{passive:true,capture:true}); });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) bump(); });
+  setInterval(function(){ try{ renderPresence(); }catch(err){} },60000);
+})();
+function idleMin(mid){
+  if(mid===S.me) return 0;
+  var st={}; try{ st=S.pres?S.pres.presenceState():{}; }catch(err){}
+  var best=0;
+  Object.keys(st).forEach(function(k){ (st[k]||[]).forEach(function(p){ if(p&&p.mid===mid) best=Math.max(best,p.act||p.at||0); }); });
+  return best?Math.floor((Date.now()-best)/60000):0;
 }
 /* ── 다른 사람이 보고 있는 메뉴 — 팀 스케줄이 아닌 메뉴에 있으면 그 메뉴 버튼을 그 사람 색으로 표시 ── */
 var PEER_TAB_ON=true;    /* 다른 접속자가 보는 메뉴 — A안(고유색 테두리·연한 배경·점) */
@@ -2491,8 +2511,9 @@ function renderPresence(){
   var box=$('presence'); if(!box) return;
   var ids=onlineIds(), MAX=6, out='';
   ids.slice(0,MAX).forEach(function(id){
-    var m=memberById(id);
-    out+=pavHtml(m,'data-pv="'+id+'" title="'+esc(m.name)+(m.rank?' '+esc(m.rank):'')+(id===S.me?' (나)':'')+' · 접속 중"');
+    var m=memberById(id), im=idleMin(id), idle=im>=IDLE.MIN;
+    var st=idle?' · 자리 비움 ('+(im>=60?Math.floor(im/60)+'시간 '+(im%60?im%60+'분':''):im+'분').trim()+'째)':' · 접속 중';
+    out+=pavHtml(m,'data-pv="'+id+'" title="'+esc(m.name)+(m.rank?' '+esc(m.rank):'')+(id===S.me?' (나)':'')+st+'"').replace('class="pav"',idle?'class="pav idle"':'class="pav"');
   });
   if(ids.length>MAX) out+='<span class="pav more" title="'+ids.slice(MAX).map(function(i){return esc(memberById(i).name);}).join(', ')+'">+'+(ids.length-MAX)+'</span>';
   onlineBots().forEach(function(b){
