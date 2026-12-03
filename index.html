@@ -364,7 +364,8 @@ table.sched tr.holi .dcell .d1,table.sched tr.holi .dcell .wd,
 table.sched tr.holi .dcell .d2{color:var(--red)}
 .dcell .wd{font-weight:600;font-size:12px;letter-spacing:-.1px}
 /* 연도 — 표 바깥 왼쪽 여백에 세로로 고정 표시 (스크롤에 따라 자동 갱신) */
-#yrNow{position:fixed;z-index:26;display:none;pointer-events:none;
+#yrNow{display:none!important}   /* 연도 세로 표시 제거 — 오른쪽 월 표시로 충분 */
+#yrNowOld{position:fixed;z-index:26;display:none;pointer-events:none;
   writing-mode:vertical-rl;text-orientation:mixed;
   font-size:11.5px;font-weight:800;letter-spacing:1.2px;font-variant-numeric:tabular-nums;
   color:var(--tx3);background:transparent;padding:7px 3px;border-radius:8px;
@@ -1146,7 +1147,7 @@ body.locked #ov{background:rgba(24,22,30,.58);backdrop-filter:blur(10px)}
 .kbadge.vac{color:#D4553F}
 .kbadge.vac-a{background:#FDEBE6;border-radius:5px;padding:1px 7px}
 /* 좌우 여백 마케팅 캘린더 */
-#mkcal{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:0;overflow:hidden}table.sched{position:relative;z-index:1}#mkcal .mk-bar{position:absolute;width:3px;border-radius:3px;background:#E6E9ED}#mkcal .mk-dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#DDE1E6;transform:translateX(-50%)}#mkcal .mk-tx{position:absolute;transform:translateX(-100%);display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:240px}#mkcal .mk-tx b{font-size:13px;font-weight:600;color:#BCC3CB;letter-spacing:-.3px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}#mkcal .mk-tx i{font-style:normal;font-size:11px;color:#CDD2D8;font-variant-numeric:tabular-nums}#mkcal .mk-vt{position:absolute;transform:translateX(-100%);writing-mode:vertical-rl;font-size:14px;font-weight:600;color:#C6CCD3;letter-spacing:2px;overflow:hidden;white-space:nowrap}#mkcal .mk-mo{position:absolute;display:flex;flex-direction:column;gap:6px}#mkcal .mk-num{font-size:64px;font-weight:800;color:#EFF1F4;line-height:1;letter-spacing:-2px}#mkcal .mk-num small{font-size:20px;letter-spacing:0;margin-left:2px}#mkcal .mk-kw{display:flex;flex-direction:column;gap:2px}#mkcal .mk-kw em{font-style:normal;font-size:12.5px;color:#C3C9D0;letter-spacing:-.2px;white-space:nowrap}
+#mkcal{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:0;overflow:hidden}table.sched{position:relative;z-index:1}#mkcal .mk-bar{position:absolute;width:3px;border-radius:3px;background:#E6E9ED}#mkcal .mk-dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#DDE1E6;transform:translateX(-50%)}#mkcal .mk-tx{position:absolute;transform:translateX(-100%);display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:240px}#mkcal .mk-tx b{font-size:13px;font-weight:600;color:#BCC3CB;letter-spacing:-.3px;line-height:1.3;white-space:normal;word-break:keep-all;max-width:100%}#mkcal .mk-tx i{font-style:normal;font-size:11px;color:#CDD2D8;font-variant-numeric:tabular-nums}#mkcal .mk-vt{position:absolute;transform:translateX(-100%);writing-mode:vertical-rl;font-size:14px;font-weight:600;color:#C6CCD3;letter-spacing:2px;overflow:hidden;white-space:nowrap}#mkcal .mk-mo{position:absolute;display:flex;flex-direction:column;gap:6px}#mkcal .mk-num{font-size:64px;font-weight:800;color:#EFF1F4;line-height:1;letter-spacing:-2px}#mkcal .mk-num small{font-size:20px;letter-spacing:0;margin-left:2px}#mkcal .mk-kw{display:flex;flex-direction:column;gap:2px}#mkcal .mk-kw em{font-style:normal;font-size:12.5px;color:#C3C9D0;letter-spacing:-.2px;white-space:nowrap}
 
 /* ── 운세: 점집 ── */
 #p-fortune.jjm{background:radial-gradient(ellipse 70% 60% at 50% 55%,#2B1940 0%,#170C24 45%,#07040C 100%);color:#EADCF7}
@@ -3793,8 +3794,8 @@ function closeBotMenu(){ $('botMenu').classList.remove('show'); }
 $('btnBot').addEventListener('click',function(ev){ ev.stopPropagation(); $('botMenu').classList.contains('show')?closeBotMenu():openBotMenu(); });
 document.addEventListener('click',function(ev){ if(!ev.target.closest('#botMenu')&&!ev.target.closest('#btnBot')) closeBotMenu(); });
 var ADMIN_ID='m_seokjin';
-/* 일정 수정 권한 — 본인 칸과 공통 일정만 (관리자는 전체). 남의 칸은 쪽지·이모지만 */
-function canEditCell(mid){ return mid==='__c__'||(!!S.me&&(mid===S.me||S.me===ADMIN_ID)); }
+/* 일정 수정 권한 — 본인 칸과 공통 일정만 (관리자도 예외 없음). 남의 칸은 쪽지·이모지만 */
+function canEditCell(mid){ return mid==='__c__'||(!!S.me&&mid===S.me); }
 function sendWish(text,kind){
   if(!S.me){ toast('접속자를 먼저 선택해 주세요'); return false; }
   var rec={date:today(),member_id:'__wish__',sender_id:S.me,recipient_id:ADMIN_ID,text:(kind?'['+kind+'] ':'')+text};
@@ -5941,9 +5942,12 @@ function paintMkCal(){
     if(span) h+='<span class="mk-bar" style="left:'+Math.round(bx)+'px;top:'+Math.round(y+4)+'px;height:'+Math.round(y2-y-8)+'px"></span>';
     else h+='<span class="mk-dot" style="left:'+Math.round(gut-16)+'px;top:'+Math.round(y+10)+'px"></span>';
     if(B&&span){ h+='<span class="mk-vt" style="left:'+Math.round(bx-6)+'px;top:'+Math.round(y+4)+'px;max-height:'+Math.round(y2-y-8)+'px">'+esc(it.t)+'</span>'; return; }
-    var ty=Math.max(y+2,lastTx+4); lastTx=ty+34;
-    var maxLn=0; Object.keys(lane).forEach(function(k){ if(lane[k]>ty) maxLn=Math.max(maxLn,+k); });
-    h+='<span class="mk-tx" style="left:'+Math.round(gut-30-maxLn*(B?22:9))+'px;top:'+Math.round(ty)+'px"><b>'+esc(it.t)+'</b><i>'+lbl+'</i></span>';
+    var maxLn=0; Object.keys(lane).forEach(function(k){ if(lane[k]>y) maxLn=Math.max(maxLn,+k); });
+    var tx=gut-30-maxLn*(B?22:9), mw=Math.min(240,tx-14);                 /* 화면 왼쪽 끝을 넘지 않게 */
+    if(mw<60) return;
+    var lines=Math.max(1,Math.ceil(it.t.length*12.5/mw));
+    var ty=Math.max(y+2,lastTx+4); lastTx=ty+lines*17+18;
+    h+='<span class="mk-tx" style="left:'+Math.round(tx)+'px;top:'+Math.round(ty)+'px;max-width:'+Math.round(mw)+'px"><b>'+esc(it.t)+'</b><i>'+lbl+'</i></span>';
   });
   /* 오른쪽 — 달마다 큰 숫자 + 그달 검색 키워드 */
   (MKCAL.kw||[]).forEach(function(k){
