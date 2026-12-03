@@ -4093,7 +4093,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261203131320';
+var BUILD_ID='20261203134805';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -6124,11 +6124,10 @@ function paintMkCal(){
   var lastTx=-1e9, B=false;
   MKCAL.rows.slice().sort(function(a,b){ return a.s<b.s?-1:a.s>b.s?1:((b.e||b.s)>(a.e||a.s)?1:-1); }).forEach(function(it){
     var y=top(it.s); if(y==null) return; var span=!!it.e&&it.e!==it.s, y2=span?(bot(it.e)||y+40):y+24;
-    var ln=0; if(span){ while(lane[ln]&&lane[ln]>y+2) ln++; lane[ln]=y2; }
+    var ln=0;   /* 기간 띠 없이 시작일에만 점 */
     var bx=gut-14-ln*(B?22:9);
     var d=parseD(it.s), lbl=(d.getMonth()+1)+'/'+d.getDate()+(span?' – '+(parseD(it.e).getMonth()+1)+'/'+parseD(it.e).getDate():'');
-    if(span) h+='<span class="mk-bar" style="left:'+Math.round(bx)+'px;top:'+Math.round(y+4)+'px;height:'+Math.round(y2-y-8)+'px"></span>';
-    else h+='<span class="mk-dot" style="left:'+Math.round(gut-16)+'px;top:'+Math.round(y+10)+'px"></span>';
+    h+='<span class="mk-dot" style="left:'+Math.round(gut-16)+'px;top:'+Math.round(y+10)+'px"></span>';
     if(B&&span){ h+='<span class="mk-vt" style="left:'+Math.round(bx-6)+'px;top:'+Math.round(y+4)+'px;max-height:'+Math.round(y2-y-8)+'px">'+esc(it.t)+'</span>'; return; }
     var maxLn=0; Object.keys(lane).forEach(function(k){ if(lane[k]>y) maxLn=Math.max(maxLn,+k); });
     var tx=gut-30-maxLn*(B?22:9), mw=Math.min(240,tx-14);                 /* 화면 왼쪽 끝을 넘지 않게 */
