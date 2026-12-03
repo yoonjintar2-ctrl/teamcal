@@ -121,7 +121,7 @@ a:hover{text-decoration:underline}
 #gridwrap{flex:1 1 auto;overflow:auto;background:var(--page);position:relative}
 table.sched{border-collapse:separate;border-spacing:0;width:max-content;table-layout:fixed;margin:0 auto;
   /* 좌우 여백으로 번지는 그림자 — 표에 가까울수록 진하고 멀어질수록 투명 */
-  box-shadow:0 0 0 1px rgba(16,20,28,.05),0 0 14px rgba(16,20,28,.10),0 0 44px rgba(16,20,28,.09),0 0 110px rgba(16,20,28,.07)}
+  box-shadow:0 0 0 1px #E6E9ED,0 0 6px rgba(16,20,28,.07)}
 /* 날짜 칸 날씨 */
 .dcell .wx{font-size:11px;color:var(--tx3);margin-top:2px;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
 .dcell .wx i{font-style:normal;font-size:12px;margin-right:1px}
@@ -1182,7 +1182,7 @@ body.locked #ov{background:rgba(24,22,30,.58);backdrop-filter:blur(10px)}
 .kbadge.vac{color:#D4553F}
 .kbadge.vac-a{background:#FDEBE6;border-radius:5px;padding:1px 7px}
 /* 좌우 여백 마케팅 캘린더 */
-#mkcal{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:0;overflow:hidden}table.sched{position:relative;z-index:1}#mkcal .mk-bar{position:absolute;width:3px;border-radius:3px;background:#E6E9ED}#mkcal .mk-dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#DDE1E6;transform:translateX(-50%)}#mkcal .mk-tx{position:absolute;transform:translateX(-100%);display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:240px}#mkcal .mk-tx b{font-size:13px;font-weight:600;color:#BCC3CB;letter-spacing:-.3px;line-height:1.3;white-space:normal;word-break:keep-all;max-width:100%}#mkcal .mk-tx i{font-style:normal;font-size:11px;color:#CDD2D8;font-variant-numeric:tabular-nums}#mkcal .mk-vt{position:absolute;transform:translateX(-100%);writing-mode:vertical-rl;font-size:14px;font-weight:600;color:#C6CCD3;letter-spacing:2px;overflow:hidden;white-space:nowrap}#mkcal .mk-mo{position:absolute;display:flex;flex-direction:column;gap:6px}#mkcal .mk-num{font-size:64px;font-weight:800;color:#EFF1F4;line-height:1;letter-spacing:-2px}#mkcal .mk-num small{font-size:20px;letter-spacing:0;margin-left:2px}#mkcal .mk-kw{display:flex;flex-direction:column;gap:2px}#mkcal .mk-kw em{font-style:normal;font-size:12.5px;color:#C3C9D0;letter-spacing:-.2px;white-space:nowrap}
+#mkcal{position:absolute;left:0;top:0;width:100%;pointer-events:none;z-index:0;overflow:hidden}table.sched{position:relative;z-index:1}#mkcal .mk-bar{position:absolute;width:3px;border-radius:3px;background:#E6E9ED}#mkcal .mk-dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#DDE1E6;transform:translateX(-50%)}#mkcal .mk-tx{position:absolute;transform:translateX(-100%);display:flex;flex-direction:column;align-items:flex-end;text-align:right;max-width:240px}#mkcal .mk-tx b{font-size:11px;font-weight:200;color:#A0A9B3;letter-spacing:-.3px;line-height:1.3;white-space:normal;word-break:keep-all;max-width:100%}#mkcal .mk-tx i{font-style:normal;font-size:9.5px;font-weight:200;color:#C2C8CF;font-variant-numeric:tabular-nums}#mkcal .mk-vt{position:absolute;transform:translateX(-100%);writing-mode:vertical-rl;font-size:14px;font-weight:600;color:#C6CCD3;letter-spacing:2px;overflow:hidden;white-space:nowrap}#mkcal .mk-mo{position:absolute;display:flex;flex-direction:column;gap:6px}#mkcal .mk-num{font-size:64px;font-weight:800;color:#EFF1F4;line-height:1;letter-spacing:-2px}#mkcal .mk-num small{font-size:20px;letter-spacing:0;margin-left:2px}#mkcal .mk-kw{display:flex;flex-direction:column;gap:2px}#mkcal .mk-kw em{font-style:normal;font-size:12.5px;color:#C3C9D0;letter-spacing:-.2px;white-space:nowrap}
 
 /* ── 운세: 점집 ── */
 #p-fortune.jjm{background:radial-gradient(ellipse 70% 60% at 50% 55%,#2B1940 0%,#170C24 45%,#07040C 100%);color:#EADCF7}
@@ -4092,7 +4092,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261203103309';
+var BUILD_ID='20261203121313';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -6132,8 +6132,8 @@ function paintMkCal(){
     var maxLn=0; Object.keys(lane).forEach(function(k){ if(lane[k]>y) maxLn=Math.max(maxLn,+k); });
     var tx=gut-30-maxLn*(B?22:9), mw=Math.min(240,tx-14);                 /* 화면 왼쪽 끝을 넘지 않게 */
     if(mw<60) return;
-    var lines=Math.max(1,Math.ceil(it.t.length*12.5/mw));
-    var ty=Math.max(y+2,lastTx+4); lastTx=ty+lines*17+18;
+    var lines=Math.max(1,Math.ceil(it.t.length*10.8/mw));
+    var ty=Math.max(y+2,lastTx+4); lastTx=ty+lines*15+15;
     h+='<span class="mk-tx" style="left:'+Math.round(tx)+'px;top:'+Math.round(ty)+'px;max-width:'+Math.round(mw)+'px"><b>'+esc(it.t)+'</b><i>'+lbl+'</i></span>';
   });
   /* 오른쪽 — 달마다 큰 숫자 + 그달 검색 키워드 */
