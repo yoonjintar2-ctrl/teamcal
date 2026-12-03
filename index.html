@@ -237,6 +237,39 @@ table.sched tbody td.histhl{outline:3px solid #FF8A00!important;outline-offset:-
 .npwrite .np-cnt{font-size:11px;opacity:.7}
 .npwrite .np-act{gap:6px;align-items:center}
 .npwrite .np-act .pri{background:var(--nt);color:#fff;border-color:var(--nt)}
+/* 일정 검색 — 우측 상단 아이콘 */
+.findwrap{position:relative}
+.findbtn{width:30px;height:30px;padding:0;display:inline-grid;place-items:center;color:var(--tx2)}
+.tbright .findbtn svg{width:16px!important;height:16px!important;min-width:16px;flex:none;margin:0}
+.findbtn.on{background:var(--ink);color:var(--ink-tx);border-color:var(--ink)}
+.findpanel{position:absolute;right:0;top:40px;width:360px;max-height:70vh;display:none;flex-direction:column;background:#fff;border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.18);z-index:120;overflow:hidden}
+.findpanel.show{display:flex}
+.fd-in{padding:10px;border-bottom:1px solid var(--line)}
+.fd-in input{width:100%;box-sizing:border-box}
+.fd-list{overflow:auto;padding:4px 0}
+.fd-it{display:flex;gap:10px;align-items:flex-start;padding:8px 14px;cursor:pointer}
+.fd-it:hover,.fd-it.sel{background:#F3F5F8}
+.fd-it .d{flex:0 0 74px;font-size:12px;font-weight:700;color:var(--tx2);font-variant-numeric:tabular-nums}
+.fd-it .d.past{color:var(--tx3);font-weight:500}
+.fd-it .w{font-size:11.5px;color:var(--tx3)}
+.fd-it .x{font-size:13px;line-height:1.4;word-break:break-word}
+.fd-it mark{background:#FFF1A8;color:inherit;border-radius:2px;padding:0 1px}
+.fd-sec{font-size:11px;font-weight:700;color:var(--tx3);padding:8px 14px 2px}
+.fd-empty{padding:22px 14px;text-align:center;font-size:12.5px;color:var(--tx3)}
+tr.findhit td{animation:findhit 2.2s ease-out}
+@keyframes findhit{0%,35%{background:#FFF4B8}100%{}}
+@media (max-width:760px){ .findpanel{position:fixed;left:8px;right:8px;top:96px;width:auto} }
+/* 새 버전 알림 띠 */
+#verBar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;display:none;align-items:center;gap:10px;
+  background:var(--ink,#1F2328);color:#fff;font-size:13px;padding:8px 10px 8px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.22)}
+#verBar.show{display:flex}
+#verBar button{border:0;background:#fff;color:#1F2328;font-weight:700;font-size:12.5px;padding:5px 12px;border-radius:999px;cursor:pointer}
+#verBar .x{background:transparent;color:#fff;opacity:.6;padding:5px 6px}
+/* 공통 일정 반복 */
+.rpt-row{display:flex;gap:8px;align-items:center;margin-top:7px;font-size:12.5px;color:var(--tx2)}
+.rpt-row input[type=date]{flex:1}
+.rpt-prev{font-size:12px;color:var(--tx3);margin-top:6px;line-height:1.45}
 .inboxwrap{position:relative}
 .inboxbtn{display:inline-flex;align-items:center;gap:4px}
 .inboxbtn svg{width:14px;height:14px}
@@ -1300,6 +1333,10 @@ table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰
   </nav>
   <div class="tbright">
     <div class="presence" id="presence" title="지금 접속 중인 팀원"></div>
+    <div class="findwrap">
+      <button class="btn sm findbtn" id="btnFind" title="일정 검색"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="7" r="4.3"/><path d="M10.2 10.2l3.3 3.3"/></svg></button>
+      <div class="findpanel" id="findPanel"><div class="fd-in"><input type="text" id="findQ" placeholder="일정 검색 — 예) BMW, 회의, 건강검진" autocomplete="off"></div><div class="fd-list" id="findList"></div></div>
+    </div>
     <button class="btn sm histtop" id="btnHist" title="수정 히스토리 — 누가 언제 무엇을 바꿨는지"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.8"/><path d="M8 4.8V8l2.2 1.4"/></svg>히스토리</button>
     <button class="btn sm" id="btnPastLess" title="지난 날짜 1일 숨기기">행 제거</button>
     <button class="btn sm" id="btnPastMore" title="지난 날짜 1일 더 보기">행 추가</button>
@@ -3105,7 +3142,8 @@ function openCell(node){
     $('popB').innerHTML='<div><div class="flbl">내용 <span>· 여러 줄 입력 가능</span></div>'+
       '<textarea id="fC" style="min-height:92px" placeholder="예) 월간 전체회의 14:00">'+esc(S.commons[ds]||'')+'</textarea></div>'+
       '<div><div class="flbl">임시공휴일 지정 <span>· 비워두면 해제</span></div>'+
-      '<input type="text" id="fH" placeholder="예) 임시공휴일" value="'+esc(S.holiExtra[ds]||'')+'"></div>';
+      '<input type="text" id="fH" placeholder="예) 임시공휴일" value="'+esc(S.holiExtra[ds]||'')+'"></div>'+
+      rptHtml(ds);
   }else{
     var m=memberById(mid); if(!m) return;
     var e=S.sched[ds+'|'+mid]||{vacation:'',lunch:'',arrive:'',memo:''};
@@ -3918,6 +3956,8 @@ function savePop(){
     if(tx) S.commons[ds]=tx; else delete S.commons[ds];
     tx ? sbUp('commons',{date:ds,text:tx,updated_at:new Date().toISOString()},'date')
        : sbDel('commons',{date:ds});
+    var _rp=tx?rptDates(ds):[];
+    if(_rp.length) rptApply(_rp,tx);
     var hn=($('fH').value||'').trim();
     if(hn){ S.holiExtra[ds]=hn; sbUp('holidays',{date:ds,name:hn},'date'); }
     else if(S.holiExtra[ds]){ delete S.holiExtra[ds]; sbDel('holidays',{date:ds}); }
@@ -3955,8 +3995,134 @@ $('popB').addEventListener('click',function(ev){
   var was=b.classList.contains('on');
   grp.querySelectorAll('.chip').forEach(function(c){c.classList.remove('on');});
   if(!was) b.classList.add('on');
-  recalc();
+  if(grp.id==='fR'&&!grp.querySelector('.chip.on')) grp.querySelector('.chip').classList.add('on');
+  recalc(); rptPreview();
 });
+$('popB').addEventListener('change',function(ev){ if(ev.target.id==='fRE') rptPreview(); });
+
+/* ── 공통 일정 반복 등록 — 매주 · 격주 · 매월 n번째 요일 (주말·공휴일은 건너뜀) ── */
+function rptNth(d){ return Math.ceil(d.getDate()/7); }
+function rptHtml(ds){
+  var d=parseD(ds), dow=DOW[d.getDay()], n=rptNth(d), end=fmt(addDays(d,91));
+  return '<div><div class="flbl">반복 <span>· 저장하면 이 내용을 아래 날짜에도 넣어요</span></div><div class="chips" id="fR">'+
+    '<button class="chip on" data-r="">안 함</button><button class="chip" data-r="w1">매주 '+dow+'요일</button>'+
+    '<button class="chip" data-r="w2">격주 '+dow+'요일</button><button class="chip" data-r="m">매월 '+n+'번째 '+dow+'요일</button></div>'+
+    '<div class="rpt-row" id="fRrow" style="display:none">종료일 <input type="date" id="fRE" value="'+end+'" min="'+ds+'" max="'+fmt(addDays(d,366))+'"></div>'+
+    '<div class="rpt-prev" id="fRprev"></div></div>';
+}
+function rptDates(ds){
+  var c=el('#fR .chip.on'), k=c?c.dataset.r:''; if(!k) return [];
+  var end=($('fRE')&&$('fRE').value)||fmt(addDays(parseD(ds),91)), lim=fmt(addDays(parseD(ds),366));
+  if(end>lim) end=lim;
+  var d0=parseD(ds), out=[], ok=function(x){ var s=fmt(x), w=x.getDay(); return w!==0&&w!==6&&!holidayOf(s); };
+  if(k==='w1'||k==='w2'){
+    for(var x=addDays(d0,k==='w1'?7:14); fmt(x)<=end; x=addDays(x,k==='w1'?7:14)) if(ok(x)) out.push(fmt(x));
+  }else if(k==='m'){
+    var n=rptNth(d0), w=d0.getDay();
+    for(var i=1;i<=12;i++){
+      var f=new Date(d0.getFullYear(),d0.getMonth()+i,1), off=(w-f.getDay()+7)%7, x2=new Date(f.getFullYear(),f.getMonth(),1+off+(n-1)*7);
+      if(x2.getMonth()!==f.getMonth()) continue;       /* 5번째 요일이 없는 달은 건너뜀 */
+      if(fmt(x2)>end) break; if(ok(x2)) out.push(fmt(x2));
+    }
+  }
+  return out.slice(0,60);
+}
+function rptPreview(){
+  var row=$('fRrow'), box=$('fRprev'); if(!row||!box||!EDIT) return;
+  var c=el('#fR .chip.on'), on=!!(c&&c.dataset.r); row.style.display=on?'flex':'none';
+  if(!on){ box.innerHTML=''; return; }
+  var ds=rptDates(EDIT.d);
+  box.innerHTML=ds.length?'<b>'+ds.length+'번</b> 더 들어가요 · '+ds.slice(0,6).map(function(s){ var d=parseD(s); return (d.getMonth()+1)+'/'+d.getDate(); }).join(', ')+(ds.length>6?' …':'')+
+    '<br>주말·공휴일은 건너뛰고, 그날 다른 공통 일정이 있으면 아래 줄에 덧붙여요.':'종료일까지 넣을 날짜가 없어요.';
+}
+/* ── 일정 검색 — 공통 일정·메모·근태·공휴일 ── */
+var FIND={hits:[],sel:-1};
+function findRun(q){
+  q=(q||'').trim().toLowerCase(); var box=$('findList');
+  if(!q){ box.innerHTML='<div class="fd-empty">공통 일정, 팀원 메모, 연차·반차, 공휴일을 찾아요</div>'; FIND.hits=[]; return; }
+  var hits=[], has=function(s){ return s&&String(s).toLowerCase().indexOf(q)>=0; };
+  Object.keys(S.commons||{}).forEach(function(d){ if(has(S.commons[d])) hits.push({d:d,m:'__c__',w:'공통 일정',x:S.commons[d]}); });
+  Object.keys(S.sched||{}).forEach(function(k){
+    var p=k.split('|'), e=S.sched[k]||{}, m=memberById(p[1]); if(!m) return;
+    var v=e.vacation&&VMAP[e.vacation]?VMAP[e.vacation].label:'', x=[v,e.memo].filter(Boolean).join(' · ');
+    if(has(x)||(has(m.name)&&x)) hits.push({d:p[0],m:m.id,w:m.name,x:x});
+  });
+  var hol=Object.assign({},HOLIDAYS,S.holiExtra||{});
+  Object.keys(hol).forEach(function(d){ if(has(hol[d])) hits.push({d:d,m:'__c__',w:'공휴일',x:hol[d]}); });
+  var t=today(), up=hits.filter(function(h){return h.d>=t;}).sort(function(a,b){return a.d<b.d?-1:1;}).slice(0,40),
+      past=hits.filter(function(h){return h.d<t;}).sort(function(a,b){return a.d>b.d?-1:1;}).slice(0,30);
+  FIND.hits=up.concat(past); FIND.sel=FIND.hits.length?0:-1;
+  if(!FIND.hits.length){ box.innerHTML='<div class="fd-empty">‘'+esc(q)+'’ 일정이 없어요</div>'; return; }
+  var re=new RegExp('('+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','ig');
+  var row=function(h,i){ var d=parseD(h.d);
+    return '<div class="fd-it'+(i===FIND.sel?' sel':'')+'" data-fi="'+i+'"><span class="d'+(h.d<t?' past':'')+'">'+
+      (d.getFullYear()!==new Date().getFullYear()?String(d.getFullYear()).slice(2)+'.':'')+(d.getMonth()+1)+'/'+d.getDate()+' ('+DOW[d.getDay()]+')</span>'+
+      '<span style="min-width:0"><div class="w">'+esc(h.w)+'</div><div class="x">'+esc(h.x.length>80?h.x.slice(0,80)+'…':h.x).replace(re,'<mark>$1</mark>')+'</div></span></div>'; };
+  box.innerHTML=(up.length?'<div class="fd-sec">다가오는 일정 '+up.length+'</div>'+up.map(function(h,i){return row(h,i);}).join(''):'')+
+    (past.length?'<div class="fd-sec">지난 일정 '+past.length+'</div>'+past.map(function(h,i){return row(h,up.length+i);}).join(''):'');
+}
+function findGo(h){
+  if(!h) return; findClose(); goTab('schedule');
+  var need=Math.ceil((parseD(today())-parseD(h.d))/864e5);
+  if(need>S.pastDays){ S.pastDays=need; saveLocal(); renderBody(); }
+  setTimeout(function(){
+    var tr=el('#sTbody tr[data-d="'+h.d+'"]'); if(!tr){ toast('표에 없는 날짜예요'); return; }
+    tr.scrollIntoView({block:'center',behavior:'smooth'});
+    tr.classList.remove('findhit'); void tr.offsetWidth; tr.classList.add('findhit');
+    var c=tr.querySelector('.cell[data-m="'+h.m+'"]'); if(c){ var td=c.closest('td'); td.scrollIntoView({block:'nearest',inline:'nearest'}); }
+  },60);
+}
+function findClose(){ $('findPanel').classList.remove('show'); $('btnFind').classList.remove('on'); }
+$('btnFind').onclick=function(ev){
+  ev.stopPropagation(); var p=$('findPanel');
+  if(p.classList.contains('show')){ findClose(); return; }
+  p.classList.add('show'); this.classList.add('on'); findRun($('findQ').value);
+  setTimeout(function(){ $('findQ').focus(); $('findQ').select(); },20);
+};
+$('findQ').addEventListener('input',function(){ findRun(this.value); });
+$('findQ').addEventListener('keydown',function(ev){
+  if(ev.key==='Escape'){ findClose(); return; }
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ ev.preventDefault(); if(!FIND.hits.length) return;
+    FIND.sel=(FIND.sel+(ev.key==='ArrowDown'?1:-1)+FIND.hits.length)%FIND.hits.length;
+    document.querySelectorAll('#findList .fd-it').forEach(function(x){ x.classList.toggle('sel',+x.dataset.fi===FIND.sel); });
+    var s=el('#findList .fd-it.sel'); if(s) s.scrollIntoView({block:'nearest'}); }
+  if(ev.key==='Enter') findGo(FIND.hits[FIND.sel]);
+});
+$('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[data-fi]'); if(it) findGo(FIND.hits[+it.dataset.fi]); });
+document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
+
+/* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
+var BUILD_ID='20261203103309';
+(function(){
+  if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
+  var bar=document.createElement('div'); bar.id='verBar';
+  bar.innerHTML='<span>새 버전이 올라왔어요</span><button id="verGo">새로고침</button><button class="x" id="verX" title="닫기">✕</button>';
+  document.body.appendChild(bar);
+  var nid=null, shown=false;
+  var go=function(){ location.replace(location.pathname+'?v='+(nid||Date.now())+location.hash); };
+  $('verGo').onclick=go; $('verX').onclick=function(){ bar.classList.remove('show'); };
+  var check=function(){
+    fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){
+      var m=t&&t.match(/var BUILD_ID='(\d+)';/); if(!m||m[1]===BUILD_ID) return; nid=m[1];
+      /* 창이 안 보이는 중이고 편집 중이 아니면 조용히 바로 새로고침 */
+      if(document.hidden&&!isEditing()){ go(); return; }
+      if(!shown){ shown=true; bar.classList.add('show'); }
+    }).catch(function(){});
+  };
+  setTimeout(check,20000); setInterval(check,300000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) check(); });
+})();
+
+function rptApply(dates,tx){
+  var n=0;
+  dates.forEach(function(d){
+    var old=S.commons[d]||''; if(old.split('\n').some(function(l){ return l.trim()===tx.trim(); })||old.indexOf(tx)>=0) return;
+    var nv=old?old+'\n'+tx:tx; S.commons[d]=nv; n++;
+    sbUp('commons',{date:d,text:nv,updated_at:new Date().toISOString()},'date');
+    histLog(d,'__c__',histDiff({text:old,holi:S.holiExtra[d]||''},{text:nv,holi:S.holiExtra[d]||''},true));
+  });
+  if(n) setTimeout(function(){ toast('반복 일정 '+n+'건을 함께 넣었어요'); },300);
+}
 $('popSave').onclick=savePop;
 $('popCancel').onclick=closePop;
 $('popClear').onclick=clearPop;
