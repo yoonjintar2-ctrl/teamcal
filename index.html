@@ -2723,6 +2723,7 @@ function wxHtml(ds){
 }
 /* 비·눈 오는 날 — 행 전체에 살짝 보였다 사라지는 효과 */
 function wxFx(ds){
+  return '';   /* 날씨(비·눈) 띠·효과 사용 안 함 — 날짜 칸 날씨 아이콘·기온은 그대로 */
   var w=WX.days[ds]; if(!w||ds<=today()) return '';      /* 오늘은 효과·띠 없이 (내일부터 표시) */
   var c=+w.c;
   if((c>=71&&c<=77)||c===85||c===86) return 'snow';
@@ -4092,7 +4093,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261203121313';
+var BUILD_ID='20261203131320';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
