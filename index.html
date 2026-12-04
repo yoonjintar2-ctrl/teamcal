@@ -4146,7 +4146,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204165117';
+var BUILD_ID='20261204165844';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -6044,6 +6044,27 @@ function lastArchive(){
 }
 /* 활용 툴 — 사이트 헤더를 유지한 채 메뉴 아래에 열기 (업계 뉴스와 같은 방식) */
 var TOOLV={url:''};
+/* ── 하위 주소 — #/news, #/tools/keyword 처럼 지금 보는 메뉴·툴을 주소에 남겨 그대로 공유 ── */
+var INIT_HASH=location.hash, ROUTE_READY=false, ROUTE_ALIAS={adnews:'news'};
+function toolSlug(u){ try{ var x=new URL(u), sg=x.pathname.split('/').filter(Boolean);
+  return sg.length?sg[sg.length-1].replace(/\.html?$/,''):x.hostname.split('.')[0]; }catch(err){ return ''; } }
+function routeOf(name){ return name==='toolview'?'tools/'+toolSlug(TOOLV.url):(ROUTE_ALIAS[name]||name); }
+function setRoute(name){
+  if(!ROUTE_READY) return;
+  var h=name==='schedule'?'':'#/'+routeOf(name);
+  if(location.hash!==h) try{ history.replaceState(null,'',location.pathname+location.search+h); }catch(err){}
+}
+function applyRoute(hash){
+  var h=(hash||'').replace(/^#\/?/,''); if(!h||h==='setup') return false;
+  var p=h.split('/');
+  if(p[0]==='tools'&&p[1]){
+    var it=[].slice.call(document.querySelectorAll('#tabs .dditem[data-url]')).filter(function(b){ return toolSlug(b.dataset.url)===p[1]; })[0];
+    if(it){ openToolView(it.dataset.url); return true; }
+  }
+  var t=p[0]==='news'?'adnews':p[0];
+  if(TABS.indexOf(t)>=0&&t!=='toolview'){ goTab(t); return true; }
+  return false;
+}
 try{ TOOLV.url=localStorage.getItem(LS+'.toolv')||''; }catch(err){}
 function openToolView(url){
   TOOLV.url=url; try{ localStorage.setItem(LS+'.toolv',url); }catch(err){}
@@ -6071,7 +6092,7 @@ function goTab(name){
   if(name==='photos')  renderPhotos();
   if(name==='fortune'){ FT.seen=false; renderFortune(); }
   if(name==='adnews'){ var af=$('adFrame'); if(af&&!af.getAttribute('src')) af.setAttribute('src',ADNEWS_URL); }
-  queueYearRail(); renderTeamLunch();
+  queueYearRail(); renderTeamLunch(); setRoute(name);
   try{ localStorage.setItem(LS+'.tab',name); if(inArch) localStorage.setItem(LS+'.arch',name); }catch(err){}
   /* 접속자 공유 — 지금 보는 메뉴 알리기 (팀 스케줄을 떠나면 칸 표시는 지움) */
   if(top==='toolview') top='tools';
@@ -6270,7 +6291,7 @@ $('stSave').onclick=function(){
   $('teamName').textContent=nm; document.title=nm;
   closeAll(); toast('설정을 저장했습니다');
 };
-window.addEventListener('hashchange',function(){ if(location.hash==='#setup') openSetup(); });
+window.addEventListener('hashchange',function(){ if(location.hash==='#setup'){ openSetup(); return; } if(ROUTE_READY) applyRoute(location.hash); });
 $('sbTestBtn').onclick=function(){
   var u=($('sbUrl').value||'').trim().replace(/\/+$/,''), k=($('sbKey').value||'').trim();
   if(!u||!k){ $('sbTest').textContent='URL과 key를 모두 입력해 주세요.'; return; }
@@ -7389,7 +7410,7 @@ function bootDone(){ var b=$('boot'); if(b) b.classList.add('done'); }
   }
   var lastTab=null; try{ lastTab=localStorage.getItem(LS+'.tab'); }catch(err){}
   if(lastTab==='photos') lastTab='schedule';              /* 팀 사진첩은 메뉴에서 빠짐 */
-  function openTab(){ if(lastTab&&TABS.indexOf(lastTab)>=0) goTab(lastTab); }
+  function openTab(){ ROUTE_READY=true; if(applyRoute(INIT_HASH)) return; if(lastTab&&TABS.indexOf(lastTab)>=0) goTab(lastTab); else setRoute('schedule'); }
 
   var connecting = !!(S.sbUrl && S.sbKey && sbInit());
 
