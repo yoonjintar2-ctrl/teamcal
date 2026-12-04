@@ -248,9 +248,9 @@ function boxBlur(src, w, h, r) {            // (2r+1)² 평균, 가장자리는 
     const ny = y + 1; if (ny + r < h) { const a = (ny + r) * w; for (let x = 0; x < w; x++) col[x] += tmp[a + x]; } if (ny - r - 1 >= 0) { const b = (ny - r - 1) * w; for (let x = 0; x < w; x++) col[x] -= tmp[b + x]; } }
   return dst;
 }
-const RF = { guide: true, gr: 0.005, eps: 2e-3, fg: true };       // 다듬기 설정 (백테스트로 조정)
+const RF = { guide: false, gr: 0.003, eps: 1e-4, fg: true, haze: true };   // 다듬기 설정 — 백테스트 결과: 가이드 필터는 머리카락 경계를 뿌옇게 만들어 끔, 배경색 걷어내기만 사용
 // 원본(px, RGBA) + 알파 → 다듬은 RGBA: ① 머리카락 같은 가는 경계를 원본 그림에 맞춰 보정 ② 반투명 경계에 묻은 배경색 걷어내기
-function refine(px, alpha, W, H, hard) {
+function refine(px, alpha, W, H, hard, noFg) {
   const s = Math.min(1, WORK_SIDE / Math.max(W, H)), w = Math.round(W * s), h = Math.round(H * s), n = w * h;
   let ip = px, ia = alpha;
   if (s < 1) { const c = mk(W, H); c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px), W, H), 0, 0); const d = mk(w, h), dx = d.getContext('2d'); dx.imageSmoothingQuality = 'high'; dx.drawImage(c, 0, 0, w, h); ip = dx.getImageData(0, 0, w, h).data; ia = scaleAlpha(alpha, W, H, w, h); }
@@ -268,8 +268,13 @@ function refine(px, alpha, W, H, hard) {
   }
   const k = 1 + hard / 100 * 7;
   for (let i = 0; i < n; i++) { let v = clamp((a[i] - 0.04) / 0.92, 0, 1); if (k > 1) v = clamp((v - 0.5) * k + 0.5, 0, 1); a[i] = v; }   // 옅은 잔상 정리 + 경계 선명도
+  if (RF.haze) {                               // 단단한 부분에서 멀리 떨어져 떠 있는 옅은 잔상 제거 (머리카락처럼 본체에 붙은 반투명은 유지)
+    const sol = new Float32Array(n); for (let i = 0; i < n; i++) sol[i] = a[i] > 0.6 ? 1 : 0;
+    const near = boxBlur(sol, w, h, Math.max(3, Math.round(Math.max(w, h) * 0.03)));
+    for (let i = 0; i < n; i++) if (a[i] < 0.6 && near[i] < 0.034) a[i] *= near[i] * 30;
+  }
   let F = [R, G, B];
-  if (RF.fg) {                                 // ② 전경색 추정(blur fusion ×2)
+  if (RF.fg && !noFg) {                                 // ② 전경색 추정(blur fusion ×2)
     const est = (Fc, Bc, r) => { const ba = boxBlur(a, w, h, r), t = new Float32Array(n), oF = [], oB = [];
       for (let c = 0; c < 3; c++) { const I = [R, G, B][c];
         for (let i = 0; i < n; i++) t[i] = Fc[c][i] * a[i]; const bFA = boxBlur(t, w, h, r);
@@ -420,7 +425,8 @@ document.addEventListener('keyup', e => { if (e.code === 'Space') spaceDown = fa
 async function ensureFin(it) {
   if (it.fin && !it.dirty && it.finHard === st.hard) return;
   tip('경계를 다듬는 중…'); await sleep(20);
-  it.fin = refine(it.px, it.alpha, it.w, it.h, st.hard); it.finHard = st.hard; it.dirty = false; tip(null);
+  let a = it.alpha; if (it.srcA) { a = a.slice(); for (let i = 0; i < a.length; i++) if (it.srcA[i] < a[i]) a[i] = it.srcA[i]; }   // 원래 투명했던 곳은 살릴 수 없음
+  it.fin = refine(it.pxo, a, it.w, it.h, st.hard, !!it.srcA); it.finHard = st.hard; it.dirty = false; tip(null);
 }
 async function output(it) {
   await ensureFin(it);
@@ -461,19 +467,24 @@ async function work() {
       const bmp = await job.load();
       const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height)), src = mk(Math.round(bmp.width * k), Math.round(bmp.height * k));
       const sx = src.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingQuality = 'high'; sx.drawImage(bmp, 0, 0, src.width, src.height);
-      const w = src.width, h = src.height, px = sx.getImageData(0, 0, w, h).data, blank = new Uint8ClampedArray(w * h).fill(255);
-      const th = mk(88, 88), it = { id: ++seq, src, w, h, px, alpha: blank, alpha0: blank, undo: [], fin: null, dirty: true, sam: null, name: (job.name || 'image').replace(/\.[^.]+$/, ''), thumb: th };
+      const w = src.width, h = src.height, pxo = sx.getImageData(0, 0, w, h).data, blank = new Uint8ClampedArray(w * h).fill(255);
+      // 이미 투명한 부분이 있는 이미지: 투명한 곳은 색 정보가 검정이라 AI가 검은 물체를 배경으로 착각함 → 화면·AI에는 흰 바탕에 얹은 그림을 쓰고, 결과 색은 원본 그대로
+      let tp = 0; for (let i = 3; i < pxo.length; i += 4) if (pxo[i] < 250) tp++;
+      let px = pxo, srcA = null, cut = false;
+      if (tp) { srcA = new Uint8ClampedArray(w * h); for (let i = 0; i < w * h; i++) srcA[i] = pxo[i * 4 + 3];
+        const flat = mk(w, h), fx = flat.getContext('2d', { willReadFrequently: true }); fx.fillStyle = '#fff'; fx.fillRect(0, 0, w, h); fx.drawImage(src, 0, 0); px = fx.getImageData(0, 0, w, h).data; src.flat = flat; cut = tp > w * h * 0.03; }
+      const th = mk(88, 88), it = { id: ++seq, src: src.flat || src, w, h, px, pxo, srcA, alpha: blank, alpha0: blank, undo: [], fin: null, dirty: true, sam: null, name: (job.name || 'image').replace(/\.[^.]+$/, ''), thumb: th };
       const prev = cur; cur = it; st.view = 'mask'; setCanvas(); fitZoom(); syncUI();             // 처리하는 동안 원본을 보여 줌
       const sub = (mode === 'lite' ? '화면이 잠시 멈출 수 있어요' : '보통 5~10초') + (left ? ' · 남은 사진 ' + left + '장' : '');
       busy(eng ? '지울 영역을 찾는 중…' : 'AI 모델 준비 중…', eng ? sub : ''); await sleep(30);
-      let done = false; const p = matte(src).finally(() => done = true);
+      let done = false; const p = (cut ? Promise.resolve(srcA.slice()) : matte(it.src)).finally(() => done = true);   // 이미 배경이 없는 이미지는 그대로 시작
       (async () => { while (!eng && !done) await sleep(200); if (!done) busy('지울 영역을 찾는 중…', sub); })();
       try { it.alpha = await p; } catch (e) { cur = prev; setCanvas(); if (cur) fitZoom(); throw e; }
       it.alpha0 = it.alpha.slice();
       th.onclick = () => { if (cur !== it && !working) { cur = it; setCanvas(); fitZoom(); if (st.view === 'result') setView('result'); syncUI(); } };
       items.unshift(it); if (items.length > 8) { const old = items.pop(); old.thumb.remove(); samW && samW.postMessage({ type: 'drop', id: old.id }); }
       $('#hist').prepend(th); thumb(it); busy(null); paint(); samEmbed(it); syncUI();
-      if (!left) tip('붉은 부분이 지워집니다 · 고칠 곳이 없으면 [배경 지우기 → 복사]', 4200);
+      if (!left) tip(cut ? '이미 배경이 없는 이미지예요 · 더 지울 곳만 골라 주세요' : '붉은 부분이 지워집니다 · 고칠 곳이 없으면 [배경 지우기 → 복사]', 4200);
     } catch (e) {
       busy(null); console.error(e); const msg = String(e && e.message || e);
       if (/^img:/.test(msg)) toast('이미지를 열 수 없어요', 2600);
