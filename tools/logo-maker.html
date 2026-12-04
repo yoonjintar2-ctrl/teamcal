@@ -75,7 +75,7 @@
     <span>로고 크기</span><div class="seg"><input type="range" id="scale" min="10" max="200" value="60"><b id="scTxt" class="val"></b></div>
     <span>모서리 굴곡</span><div class="seg"><input type="range" id="radius" min="0" max="50" value="22"><b id="rdTxt" class="val"></b></div>
     <span>입체</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button></div>
-    <span>배경</span><div class="seg"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="rec"><i class="dot" id="recDot"></i>추천</button></div>
+    <span>배경</span><div class="seg"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="fill" title="남는 공간을 로고 바탕색으로 채움"><i class="dot" id="fillDot"></i>채우기</button></div>
   </div>
   <div id="hist"></div>
  </div>
@@ -169,7 +169,7 @@ function analyze(img, isSvg) {
     let x0 = w, x1 = -1, y0 = h, y1 = -1, n = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (!bgm[y * w + x]) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
-    if (n && !(n >= bw * bh * 0.8 && bw / bh > 0.8 && bw / bh < 1.25))
+    if (n && n < bw * bh * 0.8)
       for (let q = 0; q < w * h; q++) { const i = q * 4; if (!bgm[q] && dist(d[i], d[i + 1], d[i + 2], bg) < 40) bgm[q] = 1; }
   }
   // 가장자리 다듬기: 바탕과 맞닿은 2px 띠는 안쪽 로고색 기준으로 투명도를 계산하고 색도 안쪽 색으로 (흐린 테두리·JPG 얼룩 제거)
@@ -206,7 +206,7 @@ function analyze(img, isSvg) {
   const box = bbox((x, y) => aOf(x, y) > 0.35, 0, 0, w, h);
   let f = transparent ? [255, 255, 255] : bg;
   if (dist(f[0], f[1], f[2], [255, 255, 255]) < 14) f = [255, 255, 255];
-  if (!box) return { logo: null, fill: hex(f), rec: 60, tone: '#eef0f3', bg0: 'white' };
+  if (!box) return { logo: null, fill: hex(f), rec: 60, fillc: '#ffffff', canFill: false, bg0: 'white' };
   // 캡처한 아이콘 둘레에 번진 그림자 걷어내기 — 네 변이 또렷한 정사각 아이콘이고 바깥이 흐린 그림자일 때만
   const dd = (x, y) => { const i = px(clamp(x, 0, w - 1), clamp(y, 0, h - 1)); return dist(d[i], d[i + 1], d[i + 2], bg); };
   const core = (() => {
@@ -265,31 +265,30 @@ function analyze(img, isSvg) {
   // 꽉 찬 정사각 로고(자체 바탕이 있는 아이콘)인지 — 추천 크기와 '뒤에 깔 배경이 필요한지'에만 사용
   const ar = p0.w / p0.h, full = solid >= p0.w * p0.h * 0.8 && ar > 0.8 && ar < 1.25;
   const p = core || full ? p0 : grow(box, 2, w, h);
-  const L = mk(p.w, p.h), lc = L.getContext('2d'), o = lc.createImageData(p.w, p.h), od = o.data, eg = [0, 0, 0]; let en = 0;
+  const L = mk(p.w, p.h), lc = L.getContext('2d'), o = lc.createImageData(p.w, p.h), od = o.data;
   for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
     const i = px(p.x + x, p.y + y), j = (y * p.w + x) * 4, a = aAt(p.x + x, p.y + y);
     if (a <= 0.004) continue;
     od[j] = src[i]; od[j + 1] = src[i + 1]; od[j + 2] = src[i + 2]; od[j + 3] = a * 255;
   }
   lc.putImageData(o, 0, 0);
-  if (full) { // 가장자리 평균색 (입체 옆면·모서리 틈 메움용)
-    const m = Math.max(2, Math.round(Math.min(p.w, p.h) * 0.05));
-    for (let k = 0; k <= 80; k++) { const t = 0.12 + 0.76 * k / 80;
-      for (const [x, y] of [[t * p.w, m], [t * p.w, p.h - 1 - m], [m, t * p.h], [p.w - 1 - m, t * p.h]]) { const j = ((y | 0) * p.w + (x | 0)) * 4; if (od[j + 3] > 250) { eg[0] += od[j]; eg[1] += od[j + 1]; eg[2] += od[j + 2]; en++; } } }
-  }
   // 추천 크기(박스 대비 긴 변 %): 꽉 찬 정사각 로고는 박스에 꽉, 그 외는 면적 기준
   const rec = full ? 100 : Math.round(Math.min(0.56 / Math.sqrt(p.w * p.h) * Math.max(p.w, p.h), 0.82) * 100);
-  // 추천 배경색: 원본에 흰색이 아닌 바탕이 있었으면 그 색, 아니면 로고 대표색의 아주 연한 톤(밝은 로고는 어두운 톤)
-  let lm = 0, ln = 0, cw8 = 0; const ca = [0, 0, 0];
-  for (let j = 0; j < od.length; j += 16) { if (od[j + 3] < 128) continue; const r = od[j], g = od[j + 1], b = od[j + 2], sat = Math.max(r, g, b) - Math.min(r, g, b);
-    lm += 0.299 * r + 0.587 * g + 0.114 * b; ln++; cw8 += sat; ca[0] += r * sat; ca[1] += g * sat; ca[2] += b * sat; }
-  const light = ln && lm / ln / 255 > 0.75, hasHue = ln && cw8 / ln > 28, ownBg = !transparent && !full && dist(bg[0], bg[1], bg[2], [255, 255, 255]) >= 14;
-  let hue = 0;
-  if (hasHue) { const [r, g, b] = ca.map(v => v / cw8), mx = Math.max(r, g, b), mn = Math.min(r, g, b), dl = mx - mn || 1;
-    hue = (mx === r ? ((g - b) / dl + 6) % 6 : mx === g ? (b - r) / dl + 2 : (r - g) / dl + 4) * 60; }
-  const hsl = (h, s2, l) => { const k2 = n => (n + h / 30) % 12, a2 = s2 * Math.min(l, 1 - l); return hex([0, 8, 4].map(n => 255 * (l - a2 * Math.max(-1, Math.min(k2(n) - 3, 9 - k2(n), 1))))); };
-  const tone = ownBg ? hex(bg) : light ? (hasHue ? hsl(hue, 0.45, 0.22) : '#2b2f36') : hasHue ? hsl(hue, 0.45, 0.93) : '#eef0f3';
-  return { logo: L, fill: hex(f), rec, full, edge: en ? hex(eg.map(v => v / en)) : null, tone, bg0: ownBg || light ? 'rec' : 'white' };
+  // 채우기 색: 원본에 흰색이 아닌 바탕이 있었으면 그 색, 아니면 로고 테두리에서 가장 많이 쓰인 색 (가로·세로형 로고의 남는 공간을 로고 바탕색으로 메움)
+  const ownBg = !transparent && !full && dist(bg[0], bg[1], bg[2], [255, 255, 255]) >= 14;
+  let lm = 0, ln = 0;
+  for (let j = 0; j < od.length; j += 16) if (od[j + 3] >= 128) { lm += 0.299 * od[j] + 0.587 * od[j + 1] + 0.114 * od[j + 2]; ln++; }
+  const light = ln && lm / ln / 255 > 0.75, bins = new Map(), ins = Math.max(2, Math.round(Math.min(p.w, p.h) * 0.02));
+  const add = (x, y) => { if (x < 0 || y < 0 || x >= p.w || y >= p.h) return; const j = (y * p.w + x) * 4; if (od[j + 3] < 250) return;
+    const k = (od[j] >> 4) << 8 | (od[j + 1] >> 4) << 4 | (od[j + 2] >> 4); let b = bins.get(k); if (!b) bins.set(k, b = [0, 0, 0, 0]); b[0] += od[j]; b[1] += od[j + 1]; b[2] += od[j + 2]; b[3]++; };
+  const op = (x, y) => od[(y * p.w + x) * 4 + 3] > 250;
+  for (let y = 0; y < p.h; y++) { let a = 0, b = p.w - 1; while (a < p.w && !op(a, y)) a++; while (b >= 0 && !op(b, y)) b--; if (a < b) { add(a + ins, y); add(b - ins, y); } }
+  for (let x = 0; x < p.w; x++) { let a = 0, b = p.h - 1; while (a < p.h && !op(x, a)) a++; while (b >= 0 && !op(x, b)) b--; if (a < b) { add(x, a + ins); add(x, b - ins); } }
+  let best = null; for (const b of bins.values()) if (!best || b[3] > best[3]) best = b;
+  const fillc = ownBg ? hex(bg) : best ? hex([best[0] / best[3], best[1] / best[3], best[2] / best[3]]) : '#ffffff';
+  // 기본 배경: 흰색. 원본에 색 바탕이 있었으면 채우기(그 색), 흰색에서 안 보이는 밝은 로고는 검정
+  // 채우기는 자체 바탕이 있는 로고(채워진 도형·색 바탕 이미지)에만 — 글자만 있는 로고는 채우면 안 보이므로 제외
+  return { logo: L, fill: hex(f), rec, full, fillc, canFill: ownBg || solid >= p0.w * p0.h * 0.8, bg0: ownBg ? 'fill' : light ? 'black' : 'white' };
 }
 const grow = (b, g, w, h) => { const x = Math.max(0, b.x - g), y = Math.max(0, b.y - g); return { x, y, w: Math.min(w, b.x + b.w + g) - x, h: Math.min(h, b.y + b.h + g) - y }; };
 
@@ -298,8 +297,8 @@ function rr(x, X, Y, S, r) { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, S
 
 const sizeOf = it => (it.sc || it.rec) / 100;   // 로고 크기: 로고마다 추천값이 기본, 슬라이더로 바꾸면 그 로고에만 적용
 // 자체 바탕이 있는 꽉 찬 로고는 배경을 깔지 않음 (배경은 바탕 없는 로고 뒤에 까는 용도)
-const bgKey = it => st.bg || it.bg0;
-const bgOf = it => { if (!st.bg && it.full && sizeOf(it) >= 1) return null; const k = bgKey(it); return k === 'white' ? '#ffffff' : k === 'black' ? '#000000' : it.tone; };
+const bgKey = it => st.bg === 'fill' && !it.canFill ? it.bg0 : st.bg || it.bg0;
+const bgOf = it => { if (!st.bg && it.full && sizeOf(it) >= 1) return null; const k = bgKey(it); return k === 'white' ? '#ffffff' : k === 'black' ? '#000000' : it.fillc; };
 
 function render(it) {
   const S = 512, pad = st.shadow ? Math.round(S * 0.14) : 0, W = S + pad * 2, r = S * st.radius / 100, fill = bgOf(it), L = it.logo;
@@ -375,7 +374,7 @@ function buildFace(it, fill, F, o) {
 }
 
 function make3d(it, o) {
-  const fill = bgOf(it) || it.edge || it.fill;
+  const fill = bgOf(it) || it.fillc;
   const F = 1024, OUT = 768, SS = 2, W = OUT * SS, K = W * 0.5, CX = W / 2, CY = W * 0.46;
   const face = buildFace(it, fill, F, o);
   const rot = p => {
@@ -575,7 +574,7 @@ function syncUI() {
   $('#shadow').checked = !!st.shadow; $('#shTxt').textContent = st.shadow ? '있음' : '없음';
   const bk = cur ? (bgOf(cur) === null ? '' : bgKey(cur)) : st.bg || 'white';
   document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === bk));
-  $('#recDot').style.background = cur ? cur.tone : '#eef0f3';
+  $('#fillDot').style.background = cur ? cur.fillc : '#ffffff'; document.querySelector('[data-bg="fill"]').disabled = !!cur && !cur.canFill;
   document.querySelectorAll('[data-d3]').forEach(b => b.classList.toggle('on', b.dataset.d3 === st.d3));
 
   const sv = cur ? cur.sc || cur.rec : 60;
