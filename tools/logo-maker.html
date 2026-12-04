@@ -73,7 +73,7 @@
   <div class="opts">
     <span>그림자</span><label class="sw"><input type="checkbox" id="shadow"><i></i><b id="shTxt">없음</b></label>
     <span>로고 크기</span><div class="seg"><input type="range" id="scale" min="10" max="200" value="60"><b id="scTxt" class="val"></b></div>
-    <span>모서리 굴곡</span><input type="range" id="radius" min="0" max="50" value="22">
+    <span>모서리 굴곡</span><div class="seg"><input type="range" id="radius" min="0" max="50" value="22"><b id="rdTxt" class="val"></b></div>
     <span>입체</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button></div>
     <span>배경</span><div class="seg"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="rec"><i class="dot" id="recDot"></i>추천</button></div>
   </div>
@@ -579,7 +579,7 @@ function syncUI() {
   document.querySelectorAll('[data-d3]').forEach(b => b.classList.toggle('on', b.dataset.d3 === st.d3));
 
   const sv = cur ? cur.sc || cur.rec : 60;
-  $('#scale').value = sv; $('#scTxt').textContent = cur ? sv + '%' : ''; $('#radius').value = st.radius;
+  $('#scale').value = sv; $('#scTxt').textContent = cur ? sv + '%' : ''; $('#radius').value = st.radius; $('#rdTxt').textContent = st.radius + '%';
 }
 syncUI();
 </script>
