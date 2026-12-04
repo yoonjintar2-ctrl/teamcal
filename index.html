@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>팀 공유시트</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2215%22%20fill%3D%22%23FFFFFF%22/%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%2262%22%20height%3D%2262%22%20rx%3D%2214%22%20fill%3D%22none%22%20stroke%3D%22%23DCE2EC%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2212%22%20y%3D%2214%22%20width%3D%2240%22%20height%3D%2236%22%20rx%3D%226%22%20fill%3D%22%23F4F7FB%22%20stroke%3D%22%233B5BFD%22%20stroke-width%3D%222.5%22/%3E%3Cpath%20d%3D%22M12%2025h40%22%20stroke%3D%22%233B5BFD%22%20stroke-width%3D%227%22/%3E%3Cpath%20d%3D%22M25.5%2025v25M38.5%2025v25M12%2033.5h40M12%2042h40%22%20stroke%3D%22%23B9C3D3%22%20stroke-width%3D%222%22/%3E%3Crect%20x%3D%2227%22%20y%3D%2235%22%20width%3D%2210%22%20height%3D%225.5%22%20rx%3D%221.5%22%20fill%3D%22%23FFC53D%22/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=2">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
@@ -4146,7 +4147,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204165844';
+var BUILD_ID='20261204182807';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
