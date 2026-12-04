@@ -463,6 +463,15 @@ table.sched td.c-common{vertical-align:middle}
 .cell.common .commontx{font-weight:700;color:var(--tx);font-size:13.5px;line-height:1.5;
   white-space:pre-wrap;word-break:break-word}
 .kbadge{font-weight:700;color:var(--tx)}
+/* 공통 일정 참여 인원 */
+.whochips{display:flex;flex-wrap:wrap;gap:6px}
+.wchip{border:1px solid var(--line);background:#fff;color:var(--tx2);font-size:12.5px;padding:5px 11px;border-radius:999px;cursor:pointer;font-family:inherit}
+.wchip:hover{border-color:var(--wc)}
+.wchip.on{border-color:var(--wc);background:var(--wcs);color:var(--tx);font-weight:700}
+.whoall{margin-left:auto;border:none;background:none;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;padding:0 2px;font-family:inherit}
+.cmtag{font-size:12px;font-weight:600;color:var(--tx2);background:#F1F3F6;border-radius:5px;padding:2px 7px;margin-bottom:3px;
+  line-height:1.45;word-break:break-word;align-self:flex-start;max-width:100%}
+.cmtag::before{content:'공통';font-size:10px;font-weight:700;color:var(--tx4);margin-right:5px}
 /* 생일 — 칸 오른쪽 위 케익 (다른 아이콘과 같은 회색) */
 .bdcake{position:absolute;top:6px;right:7px;width:14px;height:14px;color:var(--tx4);pointer-events:auto}
 .bdcake svg{width:14px;height:14px;display:block}
@@ -1750,7 +1759,7 @@ var S={
   team:{name:'Media 3팀',
         weeklyReportUrl:'https://docs.google.com/presentation/d/1eoovSrjJed0kKcZBuTrjBtNwU-1i9KpV/edit#slide=id.p1',
         driveUrl:DEFAULT_DRIVE_URL},
-  members:[], sched:{}, commons:{}, holiExtra:{},
+  members:[], sched:{}, commons:{}, commonsWho:{}, holiExtra:{},
   market:[], comments:[], tools:[], foods:[], guestbook:[],
   pastDays:DEFAULT_PAST,
   me:null,            /* 현재 사용자(방명록·평점 기본 작성자) */
@@ -2048,7 +2057,7 @@ function tempBar(t){
 function saveLocal(){
   try{
     localStorage.setItem(LS,JSON.stringify({
-      sbUrl:S.sbUrl,sbKey:S.sbKey,team:S.team,members:S.members,sched:S.sched,commons:S.commons,
+      sbUrl:S.sbUrl,sbKey:S.sbKey,team:S.team,members:S.members,sched:S.sched,commons:S.commons,commonsWho:S.commonsWho,
       holiExtra:S.holiExtra,market:S.market,comments:S.comments,tools:S.tools,foods:S.foods,
       guestbook:S.guestbook,pastDays:S.pastDays,me:S.me
     }));
@@ -2062,7 +2071,7 @@ function loadLocal(){
     var o=JSON.parse(localStorage.getItem(LS)||'null'); if(!o) return false;
     S.sbUrl=o.sbUrl||''; S.sbKey=o.sbKey||'';
     if(o.team) S.team=Object.assign(S.team,o.team);
-    S.members=o.members||[]; S.sched=o.sched||{}; S.commons=o.commons||{};
+    S.members=o.members||[]; S.sched=o.sched||{}; S.commons=o.commons||{}; S.commonsWho=o.commonsWho||{};
     S.holiExtra=o.holiExtra||{}; S.market=o.market||[]; S.comments=o.comments||[];
     S.tools=o.tools||[]; S.foods=o.foods||[]; S.guestbook=o.guestbook||[];
     S.pastDays=o.pastDays==null?DEFAULT_PAST:o.pastDays; S.me=o.me||null;
@@ -2237,7 +2246,7 @@ function sbLoadAll(silent){
       });
       S.sched=sc;
 
-      var cm={}; d.commons.forEach(function(r){ cm[r.date]=r.text||''; }); S.commons=cm;
+      var cm={}, cw={}; d.commons.forEach(function(r){ cm[r.date]=r.text||''; if(r.members&&r.members.length) cw[r.date]=r.members.slice(); }); S.commons=cm; S.commonsWho=cw;
       var hx={}; d.holidays.forEach(function(r){ hx[r.date]=r.name; }); S.holiExtra=hx;
 
       S.market=d.market_items.slice().sort(function(a,b){return new Date(b.created_at)-new Date(a.created_at);});
@@ -2358,8 +2367,11 @@ function onDbChange(p){
   if(t==='commons'){
     var c=(ev==='DELETE')?o:n; if(!c.date){ queueReload(); return; }
     var d2=normDate(c.date);
-    if(ev==='DELETE'||!n.text) delete S.commons[d2]; else S.commons[d2]=n.text;
-    saveLocalSoon(); patchCell(d2,'__c__',true); return;
+    var _ow=(S.commonsWho[d2]||[]).slice();
+    if(ev==='DELETE'||!n.text){ delete S.commons[d2]; delete S.commonsWho[d2]; }
+    else{ S.commons[d2]=n.text; if(n.members&&n.members.length) S.commonsWho[d2]=n.members.slice(); else delete S.commonsWho[d2]; }
+    saveLocalSoon(); patchCell(d2,'__c__',true);
+    _ow.concat(S.commonsWho[d2]||[]).forEach(function(id){ patchCell(d2,id,true); }); return;
   }
   if(t==='join_requests'||t==='photos'||t==='edit_history'||t==='notes'||t==='stickers'){ reloadTable(t); return; }
   queueReload();
@@ -2905,10 +2917,11 @@ function onLeave(m,ds){
   return ds>=lv.from&&(!lv.to||ds<=lv.to);
 }
 function memberCellHtml(m,ds,offday){
+  var _cw=S.commonsWho&&S.commonsWho[ds], _ct=_cw&&_cw.indexOf(m.id)>=0&&S.commons[ds]?'<div class="cmtag" title="공통 일정">'+esc(S.commons[ds].split('\n').join(' · '))+'</div>':'';
   if(offday==null) offday=offdayOf(ds);
   var en=S.sched[ds+'|'+m.id];
   return (isBirthday(m,ds)?'<span class="bdcake" title="'+esc(m.name)+' 생일">'+ICO.cake+'</span>':'')+
-    '<div class="cellbody">'+(onLeave(m,ds)?'<div class="leavetx">'+esc(leaveKind(m))+' 중</div>'+(en?cellInner(m,en,true):''):cellInner(m,en,offday))+'</div>';
+    '<div class="cellbody">'+_ct+(onLeave(m,ds)?'<div class="leavetx">'+esc(leaveKind(m))+' 중</div>'+(en?cellInner(m,en,true):''):cellInner(m,en,offday))+'</div>';
 }
 function commonCellHtml(ds){
   var ct=S.commons[ds]||'';
@@ -3154,7 +3167,7 @@ function openCell(node){
       '<textarea id="fC" style="min-height:92px" placeholder="예) 월간 전체회의 14:00">'+esc(S.commons[ds]||'')+'</textarea></div>'+
       '<div><div class="flbl">임시공휴일 지정 <span>· 비워두면 해제</span></div>'+
       '<input type="text" id="fH" placeholder="예) 임시공휴일" value="'+esc(S.holiExtra[ds]||'')+'"></div>'+
-      rptHtml(ds);
+      whoHtml(ds)+rptHtml(ds);
   }else{
     var m=memberById(mid); if(!m) return;
     var e=S.sched[ds+'|'+mid]||{vacation:'',lunch:'',arrive:'',memo:''};
@@ -3229,6 +3242,7 @@ function histDiff(before,after,isCommon){
   if(isCommon){
     add('공통 일정',before.text,after.text);
     add('임시공휴일',before.holi,after.holi);
+    add('참여 인원',before.who,after.who);
   }else{
     var vl=function(k){ return k?(VMAP[k]?VMAP[k].label:k):''; }, ll=function(k){ return k?(LMAP[k]||k):''; };
     add('근태',vl(before.vacation),vl(after.vacation));
@@ -3961,14 +3975,16 @@ function runSheetSync(){
 function savePop(){
   if(!EDIT) return;
   var ds=EDIT.d, mid=EDIT.m;
-  var _before=mid==='__c__'?{text:S.commons[ds]||'',holi:S.holiExtra[ds]||''}:Object.assign({vacation:'',lunch:'',arrive:'',memo:''},S.sched[ds+'|'+mid]||{});
+  var _before=mid==='__c__'?{text:S.commons[ds]||'',holi:S.holiExtra[ds]||'',who:whoNames(ds)}:Object.assign({vacation:'',lunch:'',arrive:'',memo:''},S.sched[ds+'|'+mid]||{});
   if(mid==='__c__'){
     var tx=($('fC').value||'').trim();
     if(tx) S.commons[ds]=tx; else delete S.commons[ds];
-    tx ? sbUp('commons',{date:ds,text:tx,updated_at:new Date().toISOString()},'date')
+    var _who=tx?[].slice.call(document.querySelectorAll('#fW .wchip.on')).map(function(b){ return b.dataset.w; }):[];
+    if(_who.length) S.commonsWho[ds]=_who; else delete S.commonsWho[ds];
+    tx ? sbUp('commons',{date:ds,text:tx,members:_who,updated_at:new Date().toISOString()},'date')
        : sbDel('commons',{date:ds});
     var _rp=tx?rptDates(ds):[];
-    if(_rp.length) rptApply(_rp,tx);
+    if(_rp.length) rptApply(_rp,tx,_who);
     var hn=($('fH').value||'').trim();
     if(hn){ S.holiExtra[ds]=hn; sbUp('holidays',{date:ds,name:hn},'date'); }
     else if(S.holiExtra[ds]){ delete S.holiExtra[ds]; sbDel('holidays',{date:ds}); }
@@ -3986,7 +4002,7 @@ function savePop(){
         memo:e.memo,updated_at:new Date().toISOString()},'date,member_id');
     }
   }
-  var _after=mid==='__c__'?{text:S.commons[ds]||'',holi:S.holiExtra[ds]||''}:Object.assign({vacation:'',lunch:'',arrive:'',memo:''},S.sched[ds+'|'+mid]||{});
+  var _after=mid==='__c__'?{text:S.commons[ds]||'',holi:S.holiExtra[ds]||'',who:whoNames(ds)}:Object.assign({vacation:'',lunch:'',arrive:'',memo:''},S.sched[ds+'|'+mid]||{});
   histLog(ds,mid,histDiff(_before,_after,mid==='__c__'));
   saveLocal(); closePop(); renderBody();
 }
@@ -4010,6 +4026,22 @@ $('popB').addEventListener('click',function(ev){
   recalc(); rptPreview();
 });
 $('popB').addEventListener('change',function(ev){ if(ev.target.id==='fRE') rptPreview(); });
+
+/* ── 공통 일정 참여 인원 — 고른 사람의 개인 칸에도 같은 일정이 보입니다 ── */
+function whoNames(ds){ return (S.commonsWho[ds]||[]).map(function(id){ var m=memberById(id); return m?m.name:''; }).filter(Boolean).join(', '); }
+function whoHtml(ds){
+  var on=S.commonsWho[ds]||[];
+  return '<div><div class="flbl" style="display:flex;align-items:center;gap:4px;white-space:nowrap">참여 인원 <span>· 고른 사람 칸에도 표시</span><button type="button" class="whoall" id="fWall">전체</button></div>'+
+    '<div class="whochips" id="fW">'+S.members.map(function(m){
+      var sel=on.indexOf(m.id)>=0;
+      return '<button type="button" class="wchip'+(sel?' on':'')+'" data-w="'+esc(m.id)+'" style="--wc:'+sig(m)+';--wcs:'+sig(m,'soft')+'">'+esc(m.name)+'</button>';
+    }).join('')+'</div></div>';
+}
+$('popB').addEventListener('click',function(ev){
+  var w=ev.target.closest('.wchip'); if(w){ w.classList.toggle('on'); return; }
+  if(ev.target.id==='fWall'){ var cs=document.querySelectorAll('#fW .wchip'), all=[].every.call(cs,function(c){ return c.classList.contains('on'); });
+    cs.forEach(function(c){ c.classList.toggle('on',!all); }); }
+});
 
 /* ── 공통 일정 반복 등록 — 매주 · 격주 · 매월 n번째 요일 (주말·공휴일은 건너뜀) ── */
 function rptNth(d){ return Math.ceil(d.getDate()/7); }
@@ -4103,7 +4135,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204141403';
+var BUILD_ID='20261204142119';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -4124,12 +4156,14 @@ var BUILD_ID='20261204141403';
   document.addEventListener('visibilitychange',function(){ if(!document.hidden) check(); });
 })();
 
-function rptApply(dates,tx){
+function rptApply(dates,tx,who){
   var n=0;
   dates.forEach(function(d){
     var old=S.commons[d]||''; if(old.split('\n').some(function(l){ return l.trim()===tx.trim(); })||old.indexOf(tx)>=0) return;
     var nv=old?old+'\n'+tx:tx; S.commons[d]=nv; n++;
-    sbUp('commons',{date:d,text:nv,updated_at:new Date().toISOString()},'date');
+    var w2=(S.commonsWho[d]||[]).slice(); (who||[]).forEach(function(id){ if(w2.indexOf(id)<0) w2.push(id); });
+    if(w2.length) S.commonsWho[d]=w2;
+    sbUp('commons',{date:d,text:nv,members:w2,updated_at:new Date().toISOString()},'date');
     histLog(d,'__c__',histDiff({text:old,holi:S.holiExtra[d]||''},{text:nv,holi:S.holiExtra[d]||''},true));
   });
   if(n) setTimeout(function(){ toast('반복 일정 '+n+'건을 함께 넣었어요'); },300);
