@@ -128,7 +128,11 @@ function analyze(img, isSvg) {
   for (let x = 0; x < w; x += step) bp.push(px(x, 0), px(x, h - 1));
   for (let y = 0; y < h; y += step) bp.push(px(0, y), px(w - 1, y));
   let tr = 0; for (const i of bp) if (d[i + 3] < 128) tr++;
-  const transparent = tr / bp.length > 0.25;
+  // 네 모서리 색 (둥근 아이콘이면 모서리가 진짜 배경)
+  const cn = [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]].map(([x, y]) => { const i = px(Math.max(0, x), Math.max(0, y)); return [d[i], d[i + 1], d[i + 2], d[i + 3]]; });
+  const cTrans = cn.every(c => c[3] < 128);
+  const cSame = !cTrans && cn.every(c => c[3] >= 128 && dist(c[0], c[1], c[2], cn[0]) < 30);
+  const transparent = cTrans || tr / bp.length > 0.25;
   let bg = [255, 255, 255];
   if (!transparent) {
     const bins = new Map();
@@ -140,6 +144,7 @@ function analyze(img, isSvg) {
     }
     let best = null; for (const b of bins.values()) if (!best || b[3] > best[3]) best = b;
     if (best) bg = [best[0] / best[3], best[1] / best[3], best[2] / best[3]];
+    if (cSame) { const c = [0, 1, 2].map(k => cn.reduce((a, v) => a + v[k], 0) / 4); if (dist(c[0], c[1], c[2], bg) > 30) bg = c; }
   }
   const soft = v => clamp((v - 18) / 52, 0, 1);
   const fgA = (x, y) => { const i = px(x, y), a = d[i + 3] / 255; return transparent ? a : a * soft(dist(d[i], d[i + 1], d[i + 2], bg)); };
@@ -175,6 +180,25 @@ function analyze(img, isSvg) {
       const med = [0, 1, 2].map(c => edges.map(v => v[c]).sort((p, q) => p - q)[edges.length >> 1]);
       if (edges.filter(v => dist(v[0], v[1], v[2], med) < 30).length >= 3) fill = med;
     }
+    // 보조: 그래픽이 가장자리까지 닿는 아이콘 — 테두리 안쪽 줄에서 가장 많은 색
+    if (!fill) {
+      const bins = new Map(); let n = 0;
+      for (const ins of [0.04, 0.08]) for (let k = 0; k <= 32; k++) {
+        const f = 0.1 + 0.8 * k / 32;
+        for (const [fx, fy] of [[f, ins], [f, 1 - ins], [ins, f], [1 - ins, f]]) {
+          const i = px(Math.floor(box.x + box.w * fx), Math.floor(box.y + box.h * fy));
+          if (d[i + 3] < 200) continue; n++;
+          const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
+          let b = bins.get(key); if (!b) bins.set(key, b = [0, 0, 0, 0]);
+          b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++;
+        }
+      }
+      let best = null; for (const b of bins.values()) if (!best || b[3] > best[3]) best = b;
+      if (best && best[3] >= n * 0.5) {
+        const F = [best[0] / best[3], best[1] / best[3], best[2] / best[3]];
+        if (transparent || dist(F[0], F[1], F[2], bg) > 12) fill = F;
+      }
+    }
   }
 
   const out = (bx, alphaF, base) => { // 크롭 + 배경색 걷어내기
@@ -189,25 +213,53 @@ function analyze(img, isSvg) {
   };
 
   if (fill) {
-    const nt = transparent ? 60 : Math.min(60, dist(fill[0], fill[1], fill[2], bg) * 0.5);
-    const near = (x, y) => { const i = px(x, y); return d[i + 3] > 200 && dist(d[i], d[i + 1], d[i + 2], fill) < nt; };
-    const ib = bbox(near, box.x, box.y, box.x + box.w, box.y + box.h) || box;
+    // 아이콘 모양 = 바깥 배경과 다른 영역 (그림자는 제외되도록 기준을 높게)
+    const st2 = transparent ? 0 : Math.max(20, dist(fill[0], fill[1], fill[2], bg) * 0.5);
+    const shape = (x, y) => { const i = px(x, y); return transparent ? d[i + 3] > 128 : d[i + 3] > 128 && dist(d[i], d[i + 1], d[i + 2], bg) > st2; };
+    const ib = bbox(shape, box.x, box.y, box.x + box.w, box.y + box.h) || box;
     const e = Math.max(2, Math.round(Math.max(ib.w, ib.h) * 0.02));
     const rs = new Int32Array(ib.h * 2).fill(-1), cs = new Int32Array(ib.w * 2).fill(-1);
-    for (let y = 0; y < ib.h; y++) for (let x = 0; x < ib.w; x++) if (near(ib.x + x, ib.y + y)) {
+    for (let y = 0; y < ib.h; y++) for (let x = 0; x < ib.w; x++) if (shape(ib.x + x, ib.y + y)) {
       if (rs[y * 2] < 0) rs[y * 2] = x; rs[y * 2 + 1] = x;
       if (cs[x * 2] < 0) cs[x * 2] = y; cs[x * 2 + 1] = y;
     }
-    const inside = (x, y) => {
-      const lx = x - ib.x, ly = y - ib.y;
-      if (lx < 0 || ly < 0 || lx >= ib.w || ly >= ib.h || rs[ly * 2] < 0 || cs[lx * 2] < 0) return false;
-      return lx >= rs[ly * 2] + e && lx <= rs[ly * 2 + 1] - e && ly >= cs[lx * 2] + e && ly <= cs[lx * 2 + 1] - e;
-    };
-    const cA = (x, y) => { if (!inside(x, y)) return 0; const i = px(x, y); return soft(dist(d[i], d[i + 1], d[i + 2], fill)); };
-    const cb = bbox((x, y) => cA(x, y) > 0.35, ib.x, ib.y, ib.x + ib.w, ib.y + ib.h);
-    let logo = null;
-    if (cb) { const p = grow(cb, 2, w, h); logo = out(p, cA, fill); }
-    return { logo, fill: hex(fill), iconSize: Math.max(ib.w, ib.h) };
+    // 가운데 줄이 꽉 찬 사각 모양인지 확인
+    let full = 0, tot = 0;
+    for (let y = Math.floor(ib.h * 0.3); y < ib.h * 0.7; y++) { tot++; if (rs[y * 2] >= 0 && rs[y * 2 + 1] - rs[y * 2] + 1 >= ib.w * 0.93) full++; }
+    for (let x = Math.floor(ib.w * 0.3); x < ib.w * 0.7; x++) { tot++; if (cs[x * 2] >= 0 && cs[x * 2 + 1] - cs[x * 2] + 1 >= ib.h * 0.93) full++; }
+    const iar = ib.w / ib.h;
+    if (full >= tot * 0.9 && iar > 0.8 && iar < 1.25) {
+      const inside = (x, y) => {
+        const lx = x - ib.x, ly = y - ib.y;
+        if (lx < 0 || ly < 0 || lx >= ib.w || ly >= ib.h || rs[ly * 2] < 0 || cs[lx * 2] < 0) return false;
+        return lx >= rs[ly * 2] + e && lx <= rs[ly * 2 + 1] - e && ly >= cs[lx * 2] + e && ly <= cs[lx * 2 + 1] - e;
+      };
+      const cA = (x, y) => { if (!inside(x, y)) return 0; const i = px(x, y); return soft(dist(d[i], d[i + 1], d[i + 2], fill)); };
+      const cb = bbox((x, y) => cA(x, y) > 0.35, ib.x, ib.y, ib.x + ib.w, ib.y + ib.h);
+      const r = { logo: null, fill: hex(fill), iconSize: Math.max(ib.w, ib.h) };
+      if (cb) {
+        const p = grow(cb, 2, w, h), g = e + 3;
+        let L = out(p, cA, fill);
+        const sides = [cb.x - ib.x <= g, ib.x + ib.w - (cb.x + cb.w) <= g, cb.y - ib.y <= g, ib.y + ib.h - (cb.y + cb.h) <= g];
+        if (sides.some(Boolean)) { // 가장자리에 닿은 그래픽은 끝까지 늘려 빈 띠가 안 생기게
+          const [sl, sr, stp, sb] = sides.map(v => v ? g : 0);
+          const L2 = mk(L.width + sl + sr, L.height + stp + sb), c2 = L2.getContext('2d');
+          const q = 4; // 가장자리 안쪽(온전한) 줄을 바깥까지 늘림
+          c2.drawImage(L, sl, stp);
+          if (stp) c2.drawImage(L, 0, q, L.width, 1, sl, 0, L.width, stp + q);
+          if (sb) c2.drawImage(L, 0, L.height - 1 - q, L.width, 1, sl, stp + L.height - q, L.width, sb + q);
+          if (sl) c2.drawImage(L2, sl + q, 0, 1, L2.height, 0, 0, sl + q, L2.height);
+          if (sr) c2.drawImage(L2, sl + L.width - 1 - q, 0, 1, L2.height, sl + L.width - q, 0, sr + q, L2.height);
+          L = L2; p.x -= sl; p.y -= stp;
+        }
+        r.logo = L;
+        // 그래픽이 아이콘 가장자리까지 닿으면 원래 위치 유지, 아니면 가운데로
+        r.kx = cb.x - ib.x <= g || ib.x + ib.w - (cb.x + cb.w) <= g;
+        r.ky = cb.y - ib.y <= g || ib.y + ib.h - (cb.y + cb.h) <= g;
+        r.ox = p.x - (ib.x + ib.w / 2); r.oy = p.y - (ib.y + ib.h / 2);
+      }
+      return r;
+    }
   }
 
   const p = grow(box, 2, w, h);
@@ -239,7 +291,9 @@ function render(it) {
     }
     const dw = L.width * s, dh = L.height * s;
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    x.drawImage(L, pad + (S - dw) / 2, pad + (S - dh) / 2, dw, dh);
+    const X = it.kx ? pad + S / 2 + it.ox * s : pad + (S - dw) / 2;
+    const Y = it.ky ? pad + S / 2 + it.oy * s : pad + (S - dh) / 2;
+    x.drawImage(L, X, Y, dw, dh);
     x.restore();
   }
   return c;
