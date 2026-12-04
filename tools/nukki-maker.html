@@ -176,15 +176,22 @@ function render(it, original) {
   const w = it.src.width, h = it.src.height, a = it.alpha, k = 1 + st.hard / 100 * 7;
   const c = mk(w, h), x = c.getContext('2d'); x.drawImage(it.src, 0, 0);
   if (original) return c;
-  const id = x.getImageData(0, 0, w, h), d = id.data; let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  const id = x.getImageData(0, 0, w, h), d = id.data, rc = new Uint32Array(h), cc = new Uint32Array(w);
   for (let y = 0, i = 0; y < h; y++) for (let xx = 0; xx < w; xx++, i++) {
-    let v = a[i]; if (k > 1) v = clamp((v / 255 - 0.5) * k + 0.5, 0, 1) * 255;
-    d[i * 4 + 3] = v;
-    if (v > 12) { if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    let v = clamp((a[i] - 10) / 235, 0, 1);                           // 옅게 남는 잔상(4% 이하)은 지우고, 거의 불투명한 곳은 완전히 불투명하게
+    if (k > 1) v = clamp((v - 0.5) * k + 0.5, 0, 1);
+    d[i * 4 + 3] = v * 255;
+    if (v > 0.2) { rc[y]++; cc[xx]++; }
   }
   x.putImageData(id, 0, 0);
   let bx = 0, by = 0, bw = w, bh = h;
-  if (st.crop && x1 >= x0) { const p = Math.round(Math.max(w, h) * 0.01); bx = Math.max(0, x0 - p); by = Math.max(0, y0 - p); bw = Math.min(w, x1 + p + 1) - bx; bh = Math.min(h, y1 + p + 1) - by; }
+  if (st.crop) {                                                      // 피사체가 있는 줄·칸만 (점 몇 개짜리 잔상은 무시)
+    const mr = Math.max(2, Math.round(w * 0.003)), mc = Math.max(2, Math.round(h * 0.003));
+    let y0 = 0, y1 = h - 1, x0 = 0, x1 = w - 1;
+    while (y0 < h && rc[y0] < mr) y0++; while (y1 > y0 && rc[y1] < mr) y1--;
+    while (x0 < w && cc[x0] < mc) x0++; while (x1 > x0 && cc[x1] < mc) x1--;
+    if (y0 < h && x0 < w) { const p = Math.round(Math.max(w, h) * 0.01); bx = Math.max(0, x0 - p); by = Math.max(0, y0 - p); bw = Math.min(w, x1 + p + 1) - bx; bh = Math.min(h, y1 + p + 1) - by; }
+  }
   const o = mk(bw, bh), ox = o.getContext('2d');
   if (st.bg) { ox.fillStyle = st.bg; ox.fillRect(0, 0, bw, bh); }
   ox.drawImage(c, bx, by, bw, bh, 0, 0, bw, bh);
