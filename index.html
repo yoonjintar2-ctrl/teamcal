@@ -832,8 +832,7 @@ table.data tr.picked td{background:#EDF1FF}
 .pav:first-child{margin-left:0}
 .pav:hover{transform:translateY(-2px);z-index:3}
 .pav img{position:absolute;left:50%;top:52%;width:150%;height:150%;transform:translate(-50%,-38%);object-fit:contain}
-#presence .pav.idle{border-color:#C9CED4;background:#F1F3F5}
-#presence .pav.idle img{filter:grayscale(1);opacity:.45}
+#presence .pav.idle{opacity:.5}   /* 자리 비움 — 색은 그대로, 톤만 낮춤 */
 .pav.more{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--tx2);border-color:#D4D9DF}
 .pav .dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#1DAE67;
   box-shadow:0 0 0 2px #fff}
@@ -4104,7 +4103,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204135844';
+var BUILD_ID='20261204141403';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
