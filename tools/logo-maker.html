@@ -34,6 +34,7 @@
   .opts>span{color:var(--sub)}
   input[type=range]{width:100%;accent-color:var(--ink)}
   .seg{display:flex;gap:6px;align-items:center}
+  .seg input[type=range]{flex:1}
   .seg button{padding:4px 12px;font-size:13px;border-radius:7px}
   .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   input[type=color]{width:30px;height:26px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#fff;cursor:pointer}
@@ -59,7 +60,7 @@
   </div>
   <div class="opts">
     <span>그림자</span><label class="sw"><input type="checkbox" id="shadow"><i></i><b id="shTxt">없음</b></label>
-    <span>로고 크기</span><input type="range" id="scale" min="60" max="140" value="100">
+    <span>로고 크기</span><div class="seg"><button id="auto">자동</button><input type="range" id="scale" min="60" max="140" value="100"></div>
     <span>모서리 굴곡</span><input type="range" id="radius" min="0" max="50" value="22">
     <span>배경</span><div class="seg"><button data-bg="auto">자동</button><button data-bg="white">흰색</button><input type="color" id="bgc" value="#ffffff" title="직접 선택"></div>
   </div>
@@ -77,8 +78,19 @@ const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).j
 
 /* ---------- 설정 ---------- */
 const st = { shadow: 0, scale: 100, radius: 22, bg: 'auto', bgc: '#ffffff' };
-try { Object.assign(st, JSON.parse(localStorage.getItem('logobox') || '{}')); } catch (e) {}
-const saveSt = () => { try { localStorage.setItem('logobox', JSON.stringify(st)); } catch (e) {} };
+const DEF = { ...st };
+const saveSt = () => {};
+/* 되돌리기(Ctrl+Z) */
+const undo = [];
+const snap = () => { undo.push({ st: { ...st }, items: items.slice(), cur }); if (undo.length > 50) undo.shift(); };
+function doUndo() {
+  const u = undo.pop(); if (!u) { toast('더 되돌릴 게 없어요'); return; }
+  Object.assign(st, u.st); items = u.items; cur = u.cur;
+  $('#hist').replaceChildren(...items.map(i => i.thumb));
+  if (!cur) { outC = null; $('#stage').replaceChildren(Object.assign(document.createElement('div'), { id: 'ph', innerHTML: '로고 이미지를 끌어놓거나<br>붙여넣기를 사용해 보세요' })); $('#stage').classList.remove('has'); $('#copy').disabled = $('#save').disabled = true; syncUI(); }
+  else update(true);
+}
+document.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(); } });
 
 /* ---------- 분석 ---------- */
 function bbox(test, x0, y0, x1, y1) {
@@ -255,7 +267,8 @@ function saveOut() {
 function addImage(img, name, isSvg) {
   let an;
   try { an = analyze(img, isSvg); } catch (e) { toast('이 이미지는 못 읽어요 · 저장 후 끌어다 놓아주세요'); return; }
-  const th = mk(104, 104); th.onclick = () => { cur = it; update(true); };
+  snap();
+  const th = mk(104, 104); th.onclick = () => { if (cur !== it) { snap(); cur = it; update(true); } };
   const it = Object.assign(an, { name: (name || 'logo').replace(/\.[^.]+$/, ''), thumb: th });
   items.unshift(it); if (items.length > 24) items.pop().thumb.remove();
   $('#hist').prepend(th);
@@ -294,8 +307,8 @@ $('#open').onclick = () => $('#file').click();
 $('#stage').onclick = () => cur ? copyOut(false) : $('#file').click();
 $('#copy').onclick = () => copyOut(false);
 $('#save').onclick = saveOut;
-$('#shadow').onchange = e => { st.shadow = e.target.checked ? 1 : 0; update(true); };
-document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { st.bg = b.dataset.bg; update(true); });
+$('#shadow').onchange = e => { snap(); st.shadow = e.target.checked ? 1 : 0; update(true); };
+document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { if (st.bg === b.dataset.bg) return; snap(); st.bg = b.dataset.bg; update(true); });
 $('#reset').onclick = () => location.reload();
 $('#paste').onclick = async () => {
   try {
@@ -304,15 +317,17 @@ $('#paste').onclick = async () => {
     if (files.length) handle(files); else toast('클립보드에 이미지가 없어요');
   } catch (e) { toast('붙여넣기 권한이 없어요 · Ctrl+V를 눌러주세요'); }
 };
-for (const id of ['scale', 'radius']) { $('#' + id).oninput = e => { st[id] = +e.target.value; update(false); }; $('#' + id).onchange = () => copyOut(true); }
-$('#bgc').oninput = e => { st.bg = 'custom'; st.bgc = e.target.value; update(false); };
-$('#bgc').onchange = () => copyOut(true);
+let dragSnap = false;
+for (const id of ['scale', 'radius']) { $('#' + id).oninput = e => { if (!dragSnap) { snap(); dragSnap = true; } st[id] = +e.target.value; update(false); }; $('#' + id).onchange = () => { dragSnap = false; copyOut(true); }; }
+$('#auto').onclick = () => { if (st.scale === DEF.scale) return; snap(); st.scale = DEF.scale; update(true); };
+$('#bgc').oninput = e => { if (!dragSnap) { snap(); dragSnap = true; } st.bg = 'custom'; st.bgc = e.target.value; update(false); };
+$('#bgc').onchange = () => { dragSnap = false; copyOut(true); };
 
 function syncUI() {
   $('#shadow').checked = !!st.shadow; $('#shTxt').textContent = st.shadow ? '있음' : '없음';
   document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === st.bg));
   $('#bgc').classList.toggle('on', st.bg === 'custom'); $('#bgc').value = st.bgc;
-  $('#scale').value = st.scale; $('#radius').value = st.radius;
+  $('#auto').classList.toggle('on', st.scale === DEF.scale); $('#scale').value = st.scale; $('#radius').value = st.radius;
 }
 syncUI();
 </script>
