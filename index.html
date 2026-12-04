@@ -6066,9 +6066,11 @@ function applyRoute(hash){
   return false;
 }
 try{ TOOLV.url=localStorage.getItem(LS+'.toolv')||''; }catch(err){}
+/* 팀 공유시트 안의 툴(같은 저장소)은 열 때마다 최신본을 받도록 주소 뒤에 시각을 붙임 (브라우저 캐시 방지) */
+function toolSrc(url){ return /yoonjintar2-ctrl\.github\.io\/teamcal\//.test(url)?url+(url.indexOf('?')<0?'?':'&')+'v='+Date.now():url; }
 function openToolView(url){
   TOOLV.url=url; try{ localStorage.setItem(LS+'.toolv',url); }catch(err){}
-  var f=$('toolFrame'); if(f.getAttribute('src')!==url) f.setAttribute('src',url);
+  var f=$('toolFrame'); if(f.dataset.url!==url){ f.dataset.url=url; f.setAttribute('src',toolSrc(url)); }
   $('toolPop').href=url; goTab('toolview');
 }
 function goTab(name){
@@ -6081,7 +6083,7 @@ function goTab(name){
   document.querySelectorAll('#tabs [data-dd]').forEach(function(b){ b.classList.toggle('on',(b.dataset.tabs||'').split(',').indexOf(name)>=0); });
   document.querySelectorAll('#tabs .dditem[data-go]').forEach(function(b){ b.classList.toggle('cur',b.dataset.go===name); });
   document.querySelectorAll('#tabs .dditem[data-url]').forEach(function(b){ b.classList.toggle('cur',name==='toolview'&&b.dataset.url===TOOLV.url); });
-  if(name==='toolview'&&!$('toolFrame').getAttribute('src')){ if(TOOLV.url){ $('toolFrame').setAttribute('src',TOOLV.url); $('toolPop').href=TOOLV.url; } else { goTab('tools'); return; } }
+  if(name==='toolview'&&!$('toolFrame').getAttribute('src')){ if(TOOLV.url){ $('toolFrame').dataset.url=TOOLV.url; $('toolFrame').setAttribute('src',toolSrc(TOOLV.url)); $('toolPop').href=TOOLV.url; } else { goTab('tools'); return; } }
   closeDD();
   $('subnav').classList.toggle('show',inArch);
   if(inArch) placeSubnavTail();
