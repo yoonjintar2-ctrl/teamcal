@@ -199,6 +199,28 @@ function analyze(img, isSvg) {
         if (transparent || dist(F[0], F[1], F[2], bg) > 12) fill = F;
       }
     }
+    // 보조 2: 그라데이션 아이콘 — 꽉 찬 사각 모양이면 아이콘으로 보고 테두리 줄 색의 중간값을 바탕색으로
+    if (!fill) {
+      const sh = (x, y) => { const i = px(x, y); return transparent ? d[i + 3] > 128 : d[i + 3] > 128 && dist(d[i], d[i + 1], d[i + 2], bg) > 120; };
+      const b0 = bbox(sh, box.x, box.y, box.x + box.w, box.y + box.h);
+      if (b0 && b0.w / b0.h > 0.8 && b0.w / b0.h < 1.25) {
+        let full = 0, tot = 0;
+        for (let t = 0.3; t <= 0.7; t += 0.02) {
+          const y = Math.floor(b0.y + b0.h * t), x = Math.floor(b0.x + b0.w * t);
+          let l1 = -1, r1 = -1, t2 = -1, u2 = -1; // 첫·끝 위치 사이 길이 (글자 구멍 무시)
+          for (let xx = b0.x; xx < b0.x + b0.w; xx++) if (sh(xx, y)) { if (l1 < 0) l1 = xx; r1 = xx; }
+          for (let yy = b0.y; yy < b0.y + b0.h; yy++) if (sh(x, yy)) { if (t2 < 0) t2 = yy; u2 = yy; }
+          const c1 = l1 < 0 ? 0 : r1 - l1 + 1, c2 = t2 < 0 ? 0 : u2 - t2 + 1;
+          tot += 2; if (c1 >= b0.w * 0.93) full++; if (c2 >= b0.h * 0.93) full++;
+        }
+        if (full >= tot * 0.9) {
+          const sm = [];
+          for (let k = 0; k <= 20; k++) { const f = 0.2 + 0.6 * k / 20;
+            for (const [fx, fy] of [[f, 0.06], [f, 0.94], [0.06, f], [0.94, f]]) { const i = px(Math.floor(b0.x + b0.w * fx), Math.floor(b0.y + b0.h * fy)); sm.push([d[i], d[i + 1], d[i + 2]]); } }
+          fill = [0, 1, 2].map(c => sm.map(v => v[c]).sort((p, q) => p - q)[sm.length >> 1]);
+        }
+      }
+    }
   }
 
   const out = (bx, alphaF, base) => { // 크롭 + 배경색 걷어내기
@@ -234,6 +256,33 @@ function analyze(img, isSvg) {
         if (lx < 0 || ly < 0 || lx >= ib.w || ly >= ib.h || rs[ly * 2] < 0 || cs[lx * 2] < 0) return false;
         return lx >= rs[ly * 2] + e && lx <= rs[ly * 2 + 1] - e && ly >= cs[lx * 2] + e && ly <= cs[lx * 2 + 1] - e;
       };
+      // 테두리 안쪽 줄이 한 색이 아니면(그라데이션·가장자리 그래픽) 아이콘을 통째로 사용
+      let ring = 0, rn = 0;
+      for (let k = 0; k <= 40; k++) {
+        const f = 0.15 + 0.7 * k / 40;
+        for (const [fx, fy] of [[f, 0.06], [f, 0.94], [0.06, f], [0.94, f]]) {
+          const i = px(Math.floor(ib.x + ib.w * fx), Math.floor(ib.y + ib.h * fy)); rn++;
+          if (dist(d[i], d[i + 1], d[i + 2], fill) < 35) ring++;
+        }
+      }
+      if (ring < rn * 0.9) {
+        const L = mk(ib.w, ib.h), lc = L.getContext('2d'), o = lc.createImageData(ib.w, ib.h), od = o.data, m2 = 2;
+        for (let y = 0; y < ib.h; y++) {
+          let a0 = rs[y * 2], b0 = rs[y * 2 + 1];
+          if (a0 < 0) continue;
+          a0 = Math.min(a0 + m2, b0); b0 = Math.max(b0 - m2, a0);
+          for (let x = 0; x < ib.w; x++) {
+            const sx = x < a0 ? a0 : x > b0 ? b0 : x, i = px(ib.x + sx, ib.y + y), j = (y * ib.w + x) * 4;
+            od[j] = d[i]; od[j + 1] = d[i + 1]; od[j + 2] = d[i + 2]; od[j + 3] = 255;
+          }
+        }
+        // 위·아래 빈 줄은 가까운 줄로 채움
+        let fy0 = 0; while (fy0 < ib.h && rs[fy0 * 2] < 0) fy0++;
+        let fy1 = ib.h - 1; while (fy1 > 0 && rs[fy1 * 2] < 0) fy1--;
+        for (let y = 0; y < ib.h; y++) if (y < fy0 || y > fy1) od.copyWithin(y * ib.w * 4, (y < fy0 ? fy0 : fy1) * ib.w * 4, ((y < fy0 ? fy0 : fy1) + 1) * ib.w * 4);
+        lc.putImageData(o, 0, 0);
+        return { logo: L, fill: hex(fill), iconSize: Math.max(ib.w, ib.h) };
+      }
       const cA = (x, y) => { if (!inside(x, y)) return 0; const i = px(x, y); return soft(dist(d[i], d[i + 1], d[i + 2], fill)); };
       const cb = bbox((x, y) => cA(x, y) > 0.35, ib.x, ib.y, ib.x + ib.w, ib.y + ib.h);
       const r = { logo: null, fill: hex(fill), iconSize: Math.max(ib.w, ib.h) };
