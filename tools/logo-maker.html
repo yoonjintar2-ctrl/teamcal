@@ -53,6 +53,9 @@
   #hist canvas.cur{border-color:var(--ink)}
   #toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
   #toast.show{opacity:1;transform:translateX(-50%)}
+  #clip{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;border:0;font-size:13.5px;font-weight:600;padding:10px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(10,102,255,.3);z-index:5;animation:pop .25s}
+  #clip[hidden]{display:none}
+  @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(-8px)}}
 </style>
 </head>
 <body>
@@ -81,6 +84,7 @@
  </div>
 </main>
 <input type="file" id="file" accept="image/*" multiple hidden>
+<button id="clip" hidden>복사한 이미지가 있어요 · 눌러서 붙여넣기 (Ctrl+V)</button>
 <div id="toast"></div>
 
 <script>
@@ -288,7 +292,7 @@ function analyze(img, isSvg) {
   const fillc = ownBg ? hex(bg) : best ? hex([best[0] / best[3], best[1] / best[3], best[2] / best[3]]) : '#ffffff';
   // 기본 배경: 흰색. 원본에 색 바탕이 있었으면 채우기(그 색), 흰색에서 안 보이는 밝은 로고는 검정
   // 채우기는 자체 바탕이 있는 로고(채워진 도형·색 바탕 이미지)에만 — 글자만 있는 로고는 채우면 안 보이므로 제외
-  return { logo: L, fill: hex(f), rec, full, fillc, canFill: ownBg || solid >= p0.w * p0.h * 0.8, bg0: ownBg ? 'fill' : light ? 'black' : 'white' };
+  return { logo: L, fill: hex(f), rec, full, fillc, ownBg, canFill: ownBg || solid >= p0.w * p0.h * 0.8, bg0: ownBg ? 'fill' : light ? 'black' : 'white' };
 }
 const grow = (b, g, w, h) => { const x = Math.max(0, b.x - g), y = Math.max(0, b.y - g); return { x, y, w: Math.min(w, b.x + b.w + g) - x, h: Math.min(h, b.y + b.h + g) - y }; };
 
@@ -333,7 +337,7 @@ function buildFace(it, fill, F, o) {
   x.save(); rr(x, 0, 0, F, rad); x.clip();
   if (L) {
     const sc = sizeOf(it), s = F * sc / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s, X = (F - dw) / 2, Y = (F - dh) / 2;
-    if (it.full && sc >= 0.98) x.drawImage(L, X, Y, dw, dh);          // 꽉 찬 아이콘은 그대로 면에 입힘
+    if ((it.full && sc >= 0.98) || (bgKey(it) === 'fill' && !it.ownBg)) x.drawImage(L, X, Y, dw, dh);   // 꽉 찬 아이콘, 로고 바탕색으로 채운 경우는 면에 그대로 입힘(돌출하면 턱이 생김)
     else {
       const lay = mk(F, F), lx = lay.getContext('2d'); lx.imageSmoothingQuality = 'high'; lx.drawImage(L, X, Y, dw, dh);
       const im = lx.getImageData(0, 0, F, F), a = im.data, k = clamp(0.5 + s * 0.5, 1, 2);
@@ -493,7 +497,8 @@ async function copyOut(auto) {
   try {
     const blob = new Promise(r => outC.toBlob(r, 'image/png'));
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-    toast('복사됨 · PPT에서 Ctrl+V');
+    toast('복사됨 · PPT에서 Ctrl+V'); hideClip();
+    try { const p = await navigator.permissions.query({ name: 'clipboard-read' }); if (p.state === 'granted') { const b = await readClip(); if (b) ownSig = await sigOf(b); } } catch (e) {}
   } catch (e) { toast(auto ? '자동 복사가 막혔어요 · 복사 버튼을 눌러주세요' : '복사 실패 · 저장을 이용해주세요'); }
 }
 
@@ -526,7 +531,7 @@ function loadURL(u) {
   img.src = u;
 }
 function handle(files, dt) {
-  const imgs = [...(files || [])].filter(f => f.type.startsWith('image/'));
+  const imgs = [...(files || [])].filter(f => f && f.type && f.type.startsWith('image/'));
   if (imgs.length) { imgs.reverse().forEach(loadFile); return; }
   if (!dt) return;
   const html = dt.getData && dt.getData('text/html');
@@ -535,7 +540,36 @@ function handle(files, dt) {
   if (/^(https?:|data:image)/.test(u)) loadURL(u.replace(/&amp;/g, '&'));
 }
 
-document.addEventListener('paste', e => { const cd = e.clipboardData; handle([...cd.items].filter(i => i.kind === 'file').map(i => i.getAsFile()), cd); });
+document.addEventListener('paste', e => {
+  const cd = e.clipboardData; if (!cd) return;
+  let files = [...(cd.files || [])];
+  if (!files.length) files = [...(cd.items || [])].filter(i => i.kind === 'file').map(i => i.getAsFile());
+  e.preventDefault(); hideClip(); handle(files, cd);
+});
+// 팀 공유시트 안(iframe)에서는 메뉴를 누른 뒤 키 입력이 바깥 화면으로 가서 Ctrl+V가 안 먹음 → 마우스가 들어오면 이 화면이 키 입력을 받도록
+const grab = () => { try { if (!document.hasFocus()) window.focus(); } catch (e) {} };
+window.addEventListener('load', grab); document.addEventListener('mouseenter', grab, true); document.addEventListener('pointerdown', grab, true);
+window.toolPaste = files => { hideClip(); handle(files); };            // 바깥 화면에서 받은 붙여넣기를 넘겨받음
+
+// 클립보드에 복사해 둔 이미지가 있으면 안내 (이 툴이 방금 복사해 둔 결과물은 제외)
+let clipBlob = null, ownSig = '';
+const sigOf = async b => { const u = new Uint8Array(await b.slice(0, 4096).arrayBuffer()); let h = 0; for (const v of u) h = (h * 31 + v) | 0; return b.size + ':' + h; };
+async function readClip() { const list = await navigator.clipboard.read(); for (const it of list) { const t = it.types.find(t => t.startsWith('image/')); if (t) return await it.getType(t); } return null; }
+function hideClip() { clipBlob = null; $('#clip').hidden = true; }
+async function checkClip(ask) {
+  try {
+    if (!navigator.clipboard || !navigator.clipboard.read || !document.hasFocus()) return;
+    if (!ask) { const p = await navigator.permissions.query({ name: 'clipboard-read' }); if (p.state !== 'granted') return; }
+    const b = await readClip();
+    if (b && await sigOf(b) !== ownSig) { clipBlob = b; $('#clip').hidden = false; } else hideClip();
+  } catch (e) { hideClip(); }
+}
+$('#clip').onclick = () => { const b = clipBlob; hideClip(); if (b) handle([new File([b], 'logo.png', { type: b.type })]); };
+window.addEventListener('focus', () => checkClip(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkClip(false); });
+window.addEventListener('load', () => checkClip(false));
+// 클립보드 읽기 허용을 아직 안 물어봤으면, 화면을 처음 누를 때 한 번 물어봄
+document.addEventListener('pointerdown', function once() { document.removeEventListener('pointerdown', once, true); checkClip(true); }, true);
 ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); document.body.classList.add('drag'); }));
 document.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drag'); });
 document.addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drag'); handle(e.dataTransfer.files, e.dataTransfer); });
@@ -559,7 +593,7 @@ $('#paste').onclick = async () => {
   try {
     const list = await navigator.clipboard.read(), files = [];
     for (const it of list) { const t = it.types.find(t => t.startsWith('image/')); if (t) { const b = await it.getType(t); files.push(new File([b], 'logo.' + (t.split('/')[1].split('+')[0]), { type: t })); } }
-    if (files.length) handle(files); else toast('클립보드에 이미지가 없어요');
+    hideClip(); if (files.length) handle(files); else toast('클립보드에 이미지가 없어요');
   } catch (e) { toast('붙여넣기 권한이 없어요 · Ctrl+V를 눌러주세요'); }
 };
 let dragSnap = false;

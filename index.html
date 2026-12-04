@@ -6074,8 +6074,24 @@ function toolSrc(url){ return /yoonjintar2-ctrl\.github\.io\/teamcal\//.test(url
 function openToolView(url){
   TOOLV.url=url; try{ localStorage.setItem(LS+'.toolv',url); }catch(err){}
   var f=$('toolFrame'); if(f.dataset.url!==url){ f.dataset.url=url; f.setAttribute('src',toolSrc(url)); }
-  $('toolPop').href=url; goTab('toolview');
+  $('toolPop').href=url; goTab('toolview'); toolFocus();
 }
+/* 활용 툴 화면: 메뉴를 누른 뒤에도 Ctrl+V가 툴에서 바로 먹도록 — 툴 안으로 키 입력을 넘기고, 바깥에서 받은 이미지 붙여넣기는 툴로 전달 */
+function toolFocus(){ try{ var w=$('toolFrame').contentWindow; if(w) w.focus(); }catch(err){} }
+(function(){
+  var f=$('toolFrame'); if(!f) return;
+  f.addEventListener('load',function(){ if($('p-toolview').classList.contains('on')) toolFocus(); });
+  f.addEventListener('mouseenter',toolFocus);
+  document.addEventListener('paste',function(e){
+    if(!$('p-toolview').classList.contains('on')) return;
+    var t=e.target, tag=t&&t.tagName; if(tag==='INPUT'||tag==='TEXTAREA'||(t&&t.isContentEditable)) return;
+    try{
+      var w=f.contentWindow, cd=e.clipboardData; if(!w||!w.toolPaste||!cd) return;
+      var files=[].filter.call(cd.files||[],function(x){ return x&&/^image\//.test(x.type); });
+      if(files.length){ e.preventDefault(); w.toolPaste(files); w.focus(); }
+    }catch(err){}
+  });
+})();
 function goTab(name){
   if(name==='archive') name='food';                    /* 상단 메뉴를 누르면 항상 성수동 맛집부터 */
   if(TABS.indexOf(name)<0) name='schedule';
