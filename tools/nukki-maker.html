@@ -440,7 +440,7 @@ async function endDrag() {
       if (!m) { tip('여기서는 물체를 찾지 못했어요 · 끌어서 영역을 골라 보세요', 2400); return; }
       applyMask(it, m.a, m.w, m.h, keep, null); tip((keep ? '살렸어요' : '지웠어요') + ' · Ctrl+Z로 취소', 1500);
     } else {                                    // 끌기: 네모에 걸친 물체 모두 (네모 안에 점을 고르게 찍어 각 점의 물체를 합침)
-      tip('영역 안의 물체를 찾는 중…'); const bw = rect[2] - rect[0], bh = rect[3] - rect[1], step = Math.max(it.w, it.h) * 0.09, nx = clamp(Math.round(bw / step), 1, 4), ny = clamp(Math.round(bh / step), 1, 4), pts = [];
+      tip('영역 안의 물체를 찾는 중… (5~10초)'); const bw = rect[2] - rect[0], bh = rect[3] - rect[1], step = Math.max(it.w, it.h) * 0.07, nx = clamp(Math.round(bw / step), 1, 5), ny = clamp(Math.round(bh / step), 1, 5), pts = [];
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = rect[0] + bw * (i + 0.5) / nx, y = rect[1] + bh * (j + 0.5) / ny; if ((it.alpha[Math.floor(y) * it.w + Math.floor(x)] < 128) === keep) pts.push([x, y]); }   // 이미 살아 있는(지워진) 곳은 건너뜀
       if (!pts.length) { tip(keep ? '이 영역은 이미 살아 있어요' : '이 영역은 이미 지워져 있어요', 1800); return; }
       const r = await samQuery(it, pts, 0.6); applyMask(it, r.a, r.w, r.h, keep, rect); tip((keep ? '영역에 걸친 물체를 살렸어요' : '영역에 걸친 물체를 지웠어요') + ' · Ctrl+Z로 취소', 1800);
