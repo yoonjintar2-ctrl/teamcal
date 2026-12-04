@@ -375,6 +375,8 @@ function doReset() { const it = cur; if (!it || working) return; pushUndo(it); i
 function applyMask(it, m, mw, mh, keep, rect) {
   pushUndo(it); const A = it.alpha;
   if (m) {
+    m = new Uint8ClampedArray(m);               // 물체에 딸려 온 자잘한 조각(가장 큰 덩어리의 4% 미만)은 버림
+    { const f = fragments(m, mw, mh), kill = new Set(); let big = 0; for (let l = 1; l <= f.n; l++) if (f.cnt[l] > big) big = f.cnt[l]; for (let l = 1; l <= f.n; l++) if (f.cnt[l] < big * 0.04) kill.add(l); killFragments(m, mw, mh, f, kill); }
     if (!keep) {                               // 지울 땐 영역을 조금 넓혀서 테두리에 가는 선이 남지 않게
       const f = new Float32Array(mw * mh); for (let i = 0; i < f.length; i++) f[i] = m[i] ? 1 : 0;
       const b = boxBlur(f, mw, mh, Math.max(2, Math.round(Math.max(mw, mh) * 0.005))); m = new Uint8ClampedArray(mw * mh); for (let i = 0; i < m.length; i++) m[i] = b[i] > 0.02 ? 255 : 0;
@@ -439,7 +441,8 @@ async function endDrag() {
       applyMask(it, m.a, m.w, m.h, keep, null); tip((keep ? '살렸어요' : '지웠어요') + ' · Ctrl+Z로 취소', 1500);
     } else {                                    // 끌기: 네모에 걸친 물체 모두 (네모 안에 점을 고르게 찍어 각 점의 물체를 합침)
       tip('영역 안의 물체를 찾는 중…'); const bw = rect[2] - rect[0], bh = rect[3] - rect[1], step = Math.max(it.w, it.h) * 0.07, nx = clamp(Math.round(bw / step), 1, 5), ny = clamp(Math.round(bh / step), 1, 5), pts = [];
-      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) pts.push([rect[0] + bw * (i + 0.5) / nx, rect[1] + bh * (j + 0.5) / ny]);
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = rect[0] + bw * (i + 0.5) / nx, y = rect[1] + bh * (j + 0.5) / ny; if ((it.alpha[Math.floor(y) * it.w + Math.floor(x)] < 128) === keep) pts.push([x, y]); }   // 이미 살아 있는(지워진) 곳은 건너뜀
+      if (!pts.length) { tip(keep ? '이 영역은 이미 살아 있어요' : '이 영역은 이미 지워져 있어요', 1800); return; }
       const r = await samQuery(it, pts, 0.6); applyMask(it, r.a, r.w, r.h, keep, rect); tip((keep ? '영역에 걸친 물체를 살렸어요' : '영역에 걸친 물체를 지웠어요') + ' · Ctrl+Z로 취소', 1800);
     }
   } catch (e) { tip('물체를 찾지 못했어요 · 다시 시도해 주세요', 2200); }
