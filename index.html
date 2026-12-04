@@ -2625,7 +2625,7 @@ function nameCardHtml(m){
   var nc=0;   /* 알림은 네임카드에 표시하지 않음 — 본인 종 아이콘에서만 */
   var idx=S.members.indexOf(m); if(idx<0) idx=0;
   var away=awayState(m), lsrc=away?'':lunchSignSrc(m), le=S.sched[today()+'|'+m.id], lkey=le&&le.lunch;
-  return '<div class="nc'+(away?' away':'')+(lsrc?' lunch':'')+'" data-nc="'+m.id+'" style="--sig:'+hueOf(m)+
+  return '<div class="nc'+(lsrc?' lunch':'')+'" data-nc="'+m.id+'" style="--sig:'+hueOf(m)+
          ';--adly:-'+(idx*1.9).toFixed(1)+'s;--adly2:-'+(idx*3.1+0.7).toFixed(1)+'s">'+
     '<i class="amb"></i>'+
     '<div class="l">'+
@@ -2637,8 +2637,7 @@ function nameCardHtml(m){
           (dd===0?'오늘':'D-'+dd)+'</span>':'')+
       '</div>':'')+
     '</div>'+
-    (away?'<div class="bust">'+chairHtml(102,m.name+' · '+away)+'</div>':
-      lsrc?'<div class="bust sign"><img src="'+lsrc+'" alt="점심 '+esc(LMAP[lkey]||'')+'" class="clayimg"></div>':
+    (lsrc?'<div class="bust sign"><img src="'+lsrc+'" alt="점심 '+esc(LMAP[lkey]||'')+'" class="clayimg"></div>':
       '<div class="bust">'+bustHtml(m,102)+'</div>')+
     (ints.length?'<div class="ints">'+ints.map(function(i){return interestHtml(i,22);}).join('')+'</div>':'')+
     '<button class="pen" data-pen="'+m.id+'" title="팀원 정보 편집">'+ICO.pen+'</button>'+
@@ -3080,7 +3079,7 @@ function memberDayHtml(m,ds){
   var annual=e&&e.vacation==='annual', awayTxt=awayState(m,ds);
   return '<button class="mvcard'+(annual||awayTxt?' away':'')+(m.id===S.me?' me':'')+'" data-d="'+ds+'" data-m="'+m.id+'" '+
       'style="--c:'+sig(m)+';--bg:'+sig(m,'soft')+'">'+
-    '<span class="mv-av">'+(awayTxt?chairHtml(72,awayTxt):bustHtml(m,72))+'</span>'+
+    '<span class="mv-av">'+bustHtml(m,72)+'</span>'+
     '<span class="mv-info">'+
       '<span class="mv-nm">'+esc(m.name)+(m.rank?'<em>'+esc(m.rank)+'</em>':'')+
         (m.id===S.me?'<i class="mv-me">나</i>':'')+(isBirthday(m,ds)?'<i class="mv-bd" title="생일">🎂</i>':'')+'</span>'+
@@ -4147,7 +4146,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204182807';
+var BUILD_ID='20261204211451';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
