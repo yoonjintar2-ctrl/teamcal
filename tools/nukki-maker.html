@@ -168,6 +168,7 @@ async function matte(src) {
   if (bad || !isFinite(mn) || !isFinite(mx)) throw new Error('bad-output');
   const sig = mn < -0.01 || mx > 1.01, a = new Uint8ClampedArray(W * H);
   for (let i = 0; i < W * H; i++) { let v = d[i]; if (sig) v = 1 / (1 + Math.exp(-v)); a[i] = v * 255; }
+  cleanAlpha(a, W, H);
   return scaleAlpha(a, W, H, src.width, src.height);
 }
 // 알파 배열 크기 바꾸기 (부드럽게)
@@ -219,6 +220,88 @@ function samEmbed(it) {
 // pts: 원본 좌표 [[x,y],…] → { w, h, a(물체 영역, 없으면 null) }
 function samQuery(it, pts, maxFrac) { return new Promise((res, rej) => { const req = ++samReq; samWait.set(req, { res, rej }); samW.postMessage({ type: 'query', id: it.id, req, maxFrac, pts: pts.map(p => [p[0] * it.samK, p[1] * it.samK]) }); }); }
 
+/* ══════════ AI 결과 정리 (모델 해상도에서 한 번) ══════════ */
+function mmFilter(src, w, h, r, mx) {        // (2r+1)² 최댓값(mx) 또는 최솟값
+  const tmp = new Float32Array(w * h), dst = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) { const o = y * w; for (let x = 0; x < w; x++) { let v = src[o + x]; for (let k = Math.max(0, x - r), e = Math.min(w - 1, x + r); k <= e; k++) { const q = src[o + k]; if (mx ? q > v : q < v) v = q; } tmp[o + x] = v; } }
+  for (let y = 0; y < h; y++) { const a = Math.max(0, y - r), e = Math.min(h - 1, y + r); for (let x = 0; x < w; x++) { let v = tmp[y * w + x]; for (let k = a; k <= e; k++) { const q = tmp[k * w + x]; if (mx ? q > v : q < v) v = q; } dst[y * w + x] = v; } }
+  return dst;
+}
+// ① 물체 안쪽의 어중간한 반투명은 불투명하게(머리카락처럼 결이 있는 곳은 제외) ② 단단한 부분에 둘러싸인 흐릿한 곳·작은 구멍은 채움
+// ③ 몸통 옆에 뿌옇게 번진 잔상은 지움 ④ 본체보다 훨씬 작고 흐릿한 조각은 버림
+function cleanAlpha(A, w, h) {
+  if (!RF.clean) return;
+  const n = w * h, M = Math.max(w, h), f = new Float32Array(n), t = new Float32Array(n);
+  for (let i = 0; i < n; i++) f[i] = A[i] / 255;
+  const range = () => { const mx = mmFilter(f, w, h, 2, true), mn = mmFilter(f, w, h, 2, false); for (let i = 0; i < n; i++) t[i] = mx[i] - mn[i]; return boxBlur(t, w, h, 2); };
+  let rg = range();
+  for (let i = 0; i < n; i++) t[i] = f[i] < 0.2 ? 1 : 0;
+  const lf = boxBlur(t, w, h, Math.max(4, Math.round(M * 0.012)));
+  for (let i = 0; i < n; i++) if (f[i] >= 0.2) { const wg = clamp((0.10 - lf[i]) / 0.06, 0, 1) * clamp((0.55 - rg[i]) / 0.25, 0, 1); if (wg > 0) f[i] += (1 - f[i]) * wg; }
+  rg = range(); const f0 = f.slice(), L = Math.round(M * 0.07), cnt = new Uint8Array(n);
+  for (let pass = 0; pass < 2; pass++) { cnt.fill(0);
+    for (let y = 0; y < h; y++) { const o = y * w; let d = 1e9; for (let x = 0; x < w; x++) { if (f[o + x] > 0.6) d = 0; else d++; if (d <= L) cnt[o + x]++; } d = 1e9; for (let x = w - 1; x >= 0; x--) { if (f[o + x] > 0.6) d = 0; else d++; if (d <= L) cnt[o + x]++; } }
+    for (let x = 0; x < w; x++) { let d = 1e9; for (let y = 0; y < h; y++) { const i = y * w + x; if (f[i] > 0.6) d = 0; else d++; if (d <= L) cnt[i]++; } d = 1e9; for (let y = h - 1; y >= 0; y--) { const i = y * w + x; if (f[i] > 0.6) d = 0; else d++; if (d <= L) cnt[i]++; } }
+    for (let i = 0; i < n; i++) if (cnt[i] >= 3 && f[i] < 1) { const wg = clamp((f0[i] - 0.05) / 0.07, 0, 1) * clamp((0.55 - rg[i]) / 0.25, 0, 1); if (wg > f[i]) f[i] = wg; } }
+  const lab = new Uint8Array(n), q = new Int32Array(n);
+  const flood = (s, inside, each) => { let qt = 0, edge = false; q[qt++] = s; lab[s] = 1;      // 4방향으로 이어진 덩어리. q[0..qt)에 그 픽셀들이 남음
+    for (let qh = 0; qh < qt; qh++) { const p = q[qh], x = p % w; each(p); if (x === 0 || x === w - 1 || p < w || p >= n - w) edge = true;
+      if (x > 0 && !lab[p - 1] && inside(p - 1)) { lab[p - 1] = 1; q[qt++] = p - 1; } if (x < w - 1 && !lab[p + 1] && inside(p + 1)) { lab[p + 1] = 1; q[qt++] = p + 1; }
+      if (p >= w && !lab[p - w] && inside(p - w)) { lab[p - w] = 1; q[qt++] = p - w; } if (p < n - w && !lab[p + w] && inside(p + w)) { lab[p + w] = 1; q[qt++] = p + w; } }
+    return [qt, edge]; };
+  let solid = 0; for (let i = 0; i < n; i++) if (f[i] >= 0.5) solid++;
+  for (let s = 0; s < n; s++) { if (lab[s] || f[s] >= 0.5) continue; let sum = 0; const [c, edge] = flood(s, i => f[i] < 0.5, p => sum += f0[p]);
+    if (!edge && c < solid * 0.05 && sum / c > 0.06) for (let k = 0; k < c; k++) f[q[k]] = 1; }       // 바깥과 이어지지 않은 작은 구멍(AI가 아예 0이라고 한 곳은 진짜 구멍으로 보고 둠)
+  for (let i = 0; i < n; i++) t[i] = f[i] < 0.2 ? 1 : 0;
+  const lf2 = boxBlur(t, w, h, Math.max(4, Math.round(M * 0.012))); for (let i = 0; i < n; i++) if (f[i] >= 0.5 && lf2[i] < 0.01) f[i] = 1;      // 채운 뒤에도 안쪽 깊숙이 남은 얼룩
+  const mxv = mmFilter(f, w, h, Math.max(2, Math.round(M * 0.004)), true);
+  for (let i = 0; i < n; i++) if (f[i] < 0.5) f[i] *= clamp((mxv[i] - 0.3) / 0.25, 0, 1);
+  lab.fill(0); const comps = []; let big = 0;
+  for (let s = 0; s < n; s++) { if (lab[s] || f[s] <= 0.1) continue; let sol = 0; const [c] = flood(s, i => f[i] > 0.1, p => { if (f[p] > 0.9) sol++; }); comps.push([s, c, sol]); if (c > big) big = c; }
+  lab.fill(0); for (const [s, c, sol] of comps) if (c < big * 0.15 && sol / c < 0.35) { const [k] = flood(s, i => f[i] > 0.1, () => {}); for (let j = 0; j < k; j++) f[q[j]] = 0; }
+  for (let i = 0; i < n; i++) A[i] = f[i] * 255;
+}
+
+/* ══════════ 단색 배경 그림(화면 캡처·일러스트) ══════════ */
+// 테두리가 거의 한 색이고, 그 색이 넓게 깔려 있고, 나머지도 색면 위주면 그 배경색을 돌려줌 (사진은 해당 없음)
+function flatBg(px, w, h) {
+  const med = c => { const v = [], st = Math.max(1, Math.floor((w + h) / 400)); for (let x = 0; x < w; x += st) v.push(px[x * 4 + c], px[((h - 1) * w + x) * 4 + c]); for (let y = 0; y < h; y += st) v.push(px[y * w * 4 + c], px[(y * w + w - 1) * 4 + c]); v.sort((a, b) => a - b); return v[v.length >> 1]; };
+  const bg = [med(0), med(1), med(2)], near = i => Math.abs(px[i] - bg[0]) <= 5 && Math.abs(px[i + 1] - bg[1]) <= 5 && Math.abs(px[i + 2] - bg[2]) <= 5;
+  let b = 0, bn = 0; for (let x = 0; x < w; x++) { bn += 2; if (near(x * 4)) b++; if (near(((h - 1) * w + x) * 4)) b++; } for (let y = 0; y < h; y++) { bn += 2; if (near(y * w * 4)) b++; if (near((y * w + w - 1) * 4)) b++; }
+  if (b / bn < 0.9) return null;
+  let all = 0, nb = 0, fl = 0; const st = Math.max(1, Math.round(Math.max(w, h) / 700));
+  for (let y = 0; y < h; y += st) for (let x = 0; x < w - 1; x += st) { const i = (y * w + x) * 4; if (near(i)) all++; else { nb++; if (px[i] === px[i + 4] && px[i + 1] === px[i + 5] && px[i + 2] === px[i + 6]) fl++; } }
+  return all / (all + nb) < 0.25 || !nb || fl / nb < 0.65 ? null : bg;
+}
+// 배경색과 이어진 곳만 지움(그림 안쪽의 같은 색은 유지) · 은은한 그림자는 반투명 검정으로 · 경계 한 줄은 섞인 만큼 반투명하게
+function keyOut(px, w, h, bg) {
+  const n = w * h, d = new Uint8Array(n), z = new Uint8Array(n), q = new Int32Array(n);      // z: 1 배경, 2 그림자
+  for (let i = 0, p = 0; i < n; i++, p += 4) d[i] = Math.max(Math.abs(px[p] - bg[0]), Math.abs(px[p + 1] - bg[1]), Math.abs(px[p + 2] - bg[2]));
+  let qt = 0; const seed = i => { if (!z[i] && d[i] <= 6) { z[i] = 1; q[qt++] = i; } };
+  for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); } for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+  for (let i = 0; i < n; i++) if (d[i] <= 3 && !z[i]) { z[i] = 1; q[qt++] = i; }             // 글자 속 구멍처럼 갇혀 있어도 배경색과 똑같으면 배경
+  const shadow = i => { if (d[i] > 64) return false; const p = i * 4; let lo = 9, hi = -9; for (let c = 0; c < 3; c++) { if (px[p + c] > bg[c] + 2) return false; const r = px[p + c] / Math.max(1, bg[c]); if (r < lo) lo = r; if (r > hi) hi = r; } return hi - lo <= 0.035; };
+  for (let qh = 0; qh < qt; qh++) { const p = q[qh], x = p % w, zz = z[p];
+    const go = j => { if (z[j]) return; if (zz === 1 && d[j] <= 6) { z[j] = 1; q[qt++] = j; } else if (Math.abs(d[j] - d[p]) <= 4 && shadow(j)) { z[j] = 2; q[qt++] = j; } };
+    if (x > 0) go(p - 1); if (x < w - 1) go(p + 1); if (p >= w) go(p - w); if (p + w < n) go(p + w); }
+  const A = new Uint8ClampedArray(n).fill(255), F = new Uint8ClampedArray(px);
+  for (let i = 0, p = 0; i < n; i++, p += 4) { if (z[i] === 1) A[i] = 0; else if (z[i] === 2) { A[i] = clamp(1 - (px[p] / Math.max(1, bg[0]) + px[p + 1] / Math.max(1, bg[1]) + px[p + 2] / Math.max(1, bg[2])) / 3, 0, 1) * 255; F[p] = F[p + 1] = F[p + 2] = 0; } F[p + 3] = 255; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (z[i]) continue;
+    if (!((x > 0 && z[i - 1]) || (x < w - 1 && z[i + 1]) || (y > 0 && z[i - w]) || (y < h - 1 && z[i + w]))) continue;
+    let ref = d[i]; for (let yy = Math.max(0, y - 2); yy <= Math.min(h - 1, y + 2); yy++) for (let xx = Math.max(0, x - 2); xx <= Math.min(w - 1, x + 2); xx++) { const j = yy * w + xx; if (!z[j] && d[j] > ref) ref = d[j]; }
+    if (ref < 12) continue; const a = Math.max(0.05, d[i] / ref); if (a > 0.92) continue;
+    A[i] = a * 255; const p = i * 4; for (let c = 0; c < 3; c++) F[p + c] = clamp(bg[c] + (px[p + c] - bg[c]) / a, 0, 255); }
+  return { alpha: A, F };
+}
+// 단색 배경 그림에서는 AI 대신 '이어진 덩어리'를 물체로 봄
+function flatQuery(it, pts) {
+  const f = it.flat.frag, pick = new Set(); for (const p of pts) { const l = f.lab[f.gy[Math.floor(p[1])] + f.gx[Math.floor(p[0])]]; if (l) pick.add(l); }
+  if (!pick.size) return Promise.resolve({ w: f.gw, h: f.gh, a: null });
+  const g = new Uint8Array(f.gw * f.gh); for (let i = 0; i < g.length; i++) if (pick.has(f.lab[i])) g[i] = 255;
+  return Promise.resolve({ w: f.gw, h: f.gh, a: g });
+}
+const query = (it, pts, mf) => it.flat ? flatQuery(it, pts) : samQuery(it, pts, mf);
+
 /* ══════════ 경계 다듬기 ══════════ */
 function boxBlur(src, w, h, r) {            // (2r+1)² 평균, 가장자리는 들어온 칸 수로 나눔
   const tmp = new Float32Array(w * h), dst = new Float32Array(w * h), col = new Float32Array(w);
@@ -231,7 +314,7 @@ function boxBlur(src, w, h, r) {            // (2r+1)² 평균, 가장자리는 
     const ny = y + 1; if (ny + r < h) { const a = (ny + r) * w; for (let x = 0; x < w; x++) col[x] += tmp[a + x]; } if (ny - r - 1 >= 0) { const b = (ny - r - 1) * w; for (let x = 0; x < w; x++) col[x] -= tmp[b + x]; } }
   return dst;
 }
-const RF = { guide: false, gr: 0.003, eps: 1e-4, fg: true, haze: true, smooth: true, sr: 0.0016 };   // 다듬기 설정 — 백테스트 결과: 가이드 필터는 머리카락 경계를 뿌옇게 만들어 끔, 배경색 걷어내기만 사용
+const RF = { guide: false, gr: 0.003, eps: 1e-4, fg: true, haze: true, smooth: true, sr: 0.0016, clean: true };   // 다듬기 설정 — 백테스트 결과: 가이드 필터는 머리카락 경계를 뿌옇게 만들어 끔, 배경색 걷어내기만 사용
 // 원본(px, RGBA) + 알파 → 다듬은 RGBA: ① 머리카락 같은 가는 경계를 원본 그림에 맞춰 보정 ② 반투명 경계에 묻은 배경색 걷어내기
 function refine(px, alpha, W, H, hard, noFg) {
   const s = Math.min(1, WORK_SIDE / Math.max(W, H)), w = Math.round(W * s), h = Math.round(H * s), n = w * h;
@@ -344,18 +427,18 @@ function syncUI() {
 }
 
 /* ── 부스러기 정리: 연결된 덩어리 단위로 보기 ── */
-function fragments(A, w, h) {
+function fragments(A, w, h, thr = 25) {
   const k = Math.min(1, 512 / Math.max(w, h)), gw = Math.max(1, Math.ceil(w * k)), gh = Math.max(1, Math.ceil(h * k)), g = new Uint8Array(gw * gh), gx = new Int32Array(w), gy = new Int32Array(h);
   for (let x = 0; x < w; x++) gx[x] = Math.min(gw - 1, Math.floor(x * k)); for (let y = 0; y < h; y++) gy[y] = Math.min(gh - 1, Math.floor(y * k)) * gw;
-  for (let y = 0; y < h; y++) { const o = y * w, r = gy[y]; for (let x = 0; x < w; x++) if (A[o + x] > 25) g[r + gx[x]] = 1; }
+  for (let y = 0; y < h; y++) { const o = y * w, r = gy[y]; for (let x = 0; x < w; x++) if (A[o + x] > thr) g[r + gx[x]] = 1; }
   const lab = new Int32Array(gw * gh), stack = new Int32Array(gw * gh); let n = 0;
   for (let s = 0; s < gw * gh; s++) { if (!g[s] || lab[s]) continue; n++; let sp = 0; stack[sp++] = s; lab[s] = n;
     while (sp) { const p = stack[--sp], x = p % gw;
       if (x > 0 && g[p - 1] && !lab[p - 1]) { lab[p - 1] = n; stack[sp++] = p - 1; } if (x < gw - 1 && g[p + 1] && !lab[p + 1]) { lab[p + 1] = n; stack[sp++] = p + 1; }
       if (p >= gw && g[p - gw] && !lab[p - gw]) { lab[p - gw] = n; stack[sp++] = p - gw; } if (p + gw < gw * gh && g[p + gw] && !lab[p + gw]) { lab[p + gw] = n; stack[sp++] = p + gw; } } }
   const cnt = new Float64Array(n + 1), solid = new Float64Array(n + 1);
-  for (let y = 0; y < h; y++) { const o = y * w, r = gy[y]; for (let x = 0; x < w; x++) { const a = A[o + x]; if (a > 25) { const l = lab[r + gx[x]]; cnt[l]++; if (a > 230) solid[l]++; } } }
-  return { lab, cnt, solid, n, gx, gy };
+  for (let y = 0; y < h; y++) { const o = y * w, r = gy[y]; for (let x = 0; x < w; x++) { const a = A[o + x]; if (a > thr) { const l = lab[r + gx[x]]; cnt[l]++; if (a > 230) solid[l]++; } } }
+  return { lab, cnt, solid, n, gx, gy, gw, gh };
 }
 function killFragments(A, w, h, f, kill) { if (!kill.size) return; for (let y = 0; y < h; y++) { const o = y * w, r = f.gy[y]; for (let x = 0; x < w; x++) if (A[o + x] && kill.has(f.lab[r + f.gx[x]])) A[o + x] = 0; } }
 // full: AI 결과 직후 — 아주 작은 부스러기 + 본체와 떨어져 있고 거의 다 반투명인 잔상 덩어리 / 아니면 아주 작은 부스러기만. 가장 큰 덩어리는 건드리지 않음
@@ -376,13 +459,14 @@ function applyMask(it, m, mw, mh, keep, rect) {
   pushUndo(it); const A = it.alpha;
   if (m) {
     m = new Uint8ClampedArray(m);               // 물체에 딸려 온 자잘한 조각(가장 큰 덩어리의 4% 미만)은 버림
-    { const f = fragments(m, mw, mh), kill = new Set(); let big = 0; for (let l = 1; l <= f.n; l++) if (f.cnt[l] > big) big = f.cnt[l]; for (let l = 1; l <= f.n; l++) if (f.cnt[l] < big * 0.04) kill.add(l); killFragments(m, mw, mh, f, kill); }
+    if (!it.flat) { const f = fragments(m, mw, mh), kill = new Set(); let big = 0; for (let l = 1; l <= f.n; l++) if (f.cnt[l] > big) big = f.cnt[l]; for (let l = 1; l <= f.n; l++) if (f.cnt[l] < big * 0.04) kill.add(l); killFragments(m, mw, mh, f, kill); }
     if (!keep) {                               // 지울 땐 영역을 조금 넓혀서 테두리에 가는 선이 남지 않게
       const f = new Float32Array(mw * mh); for (let i = 0; i < f.length; i++) f[i] = m[i] ? 1 : 0;
       const b = boxBlur(f, mw, mh, Math.max(2, Math.round(Math.max(mw, mh) * 0.005))); m = new Uint8ClampedArray(mw * mh); for (let i = 0; i < m.length; i++) m[i] = b[i] > 0.02 ? 255 : 0;
     }
     const mm = scaleAlpha(m instanceof Uint8ClampedArray ? m : new Uint8ClampedArray(m), mw, mh, it.w, it.h);
-    if (keep) { for (let i = 0; i < A.length; i++) if (mm[i] > A[i]) A[i] = mm[i]; } else for (let i = 0; i < A.length; i++) if (mm[i]) A[i] = A[i] * (255 - mm[i]) / 255;
+    if (keep && it.flat) { for (let i = 0; i < A.length; i++) if (mm[i] > 40 && it.alpha0[i] > A[i]) A[i] = it.alpha0[i]; }   // 그림: 처음 따낸 모양 그대로 되살림
+    else if (keep) { for (let i = 0; i < A.length; i++) if (mm[i] > A[i]) A[i] = mm[i]; } else for (let i = 0; i < A.length; i++) if (mm[i]) A[i] = A[i] * (255 - mm[i]) / 255;
   }
   if (rect && !keep) {                          // 끌어서 지울 땐, 그 네모 안에 거의 다 들어 있는 조각도 함께 지움
     const f = fragments(A, it.w, it.h), ins = new Float64Array(f.n + 1), [x0, y0, x1, y1] = rect, kill = new Set();
@@ -390,7 +474,15 @@ function applyMask(it, m, mw, mh, keep, rect) {
     for (let l = 1; l <= f.n; l++) if (f.cnt[l] && ins[l] / f.cnt[l] > 0.8) kill.add(l); killFragments(A, it.w, it.h, f, kill);
   }
   if (rect && !m) { const [x0, y0, x1, y1] = rect, v = keep ? 255 : 0; for (let y = y0; y < y1; y++) A.fill(v, y * it.w + x0, y * it.w + x1); }   // 물체 인식을 못 쓰는 PC: 네모 그대로
-  if (!keep) sweep(A, it.w, it.h, false);
+  if (!keep && !it.flat) sweep(A, it.w, it.h, false);
+  changed(it);
+}
+// 단색 배경 그림을 끌어서 고를 때: 네모에 걸친 덩어리를 통째로 살리거나, 네모 안(과 대부분 들어온 덩어리)을 지움
+function applyFlatRect(it, rect, keep) {
+  pushUndo(it); const A = it.alpha, A0 = it.alpha0, f = it.flat.frag, w = it.w, h = it.h, [x0, y0, x1, y1] = rect, ins = new Float64Array(f.n + 1), pick = new Set();
+  for (let y = y0; y < y1; y++) { const o = y * w, r = f.gy[y]; for (let x = x0; x < x1; x++) if (A0[o + x] > 2) ins[f.lab[r + f.gx[x]]]++; }
+  for (let l = 1; l <= f.n; l++) if (f.cnt[l] && (keep ? ins[l] > 0 : ins[l] / f.cnt[l] > 0.5)) pick.add(l);
+  for (let y = 0; y < h; y++) { const o = y * w, r = f.gy[y], iy = y >= y0 && y < y1; for (let x = 0; x < w; x++) if ((iy && x >= x0 && x < x1) || pick.has(f.lab[r + f.gx[x]])) A[o + x] = keep ? A0[o + x] : 0; }
   changed(it);
 }
 const imgPt = e => { const r = wrap.getBoundingClientRect(); return [clamp((e.clientX - r.left) / V.z, 0, cur.w - 1), clamp((e.clientY - r.top) / V.z, 0, cur.h - 1)]; };
@@ -408,7 +500,7 @@ function drawRect(d) { clearOv(); const k = cur.samK || ov.width / cur.w; octx.s
 let hov = null, hovBusy = false, hovNext = null, hovT = 0;
 async function hover(x, y) {
   if (hovBusy) { hovNext = [x, y]; return; } hovBusy = true; const it = cur;
-  try { const m = await samQuery(it, [[x, y]], 0.9); if (it === cur && st.view === 'edit' && !drag) { hov = m.a ? { x, y, a: m.a, w: m.w, h: m.h, act: st.act } : null; if (hov) drawOutline(hov.a, hov.w, hov.h); else clearOv(); } } catch (e) {}
+  try { const m = await query(it, [[x, y]], 0.9); if (it === cur && st.view === 'edit' && !drag) { hov = m.a ? { x, y, a: m.a, w: m.w, h: m.h, act: st.act } : null; if (hov) drawOutline(hov.a, hov.w, hov.h); else clearOv(); } } catch (e) {}
   hovBusy = false; if (hovNext) { const n = hovNext; hovNext = null; if (it === cur && !drag) hover(n[0], n[1]); }
 }
 let drag = null, spaceDown = false, opBusy = false;
@@ -434,9 +526,10 @@ async function endDrag() {
   if (it.sam !== 'ready') { clearOv(); toast('물체 인식을 준비 중이에요 · 잠시 후 다시 해 주세요'); return; }
   opBusy = true;
   try {
-    if (!rect) {                                // 클릭: 테두리로 보여 준 그 물체
+    if (rect && it.flat) { applyFlatRect(it, rect, keep); tip((keep ? '영역에 걸친 요소를 살렸어요' : '영역 안의 요소를 지웠어요') + ' · Ctrl+Z로 취소', 1800); }
+    else if (!rect) {                                // 클릭: 테두리로 보여 준 그 물체
       let m = hov && hov.act === st.act && Math.hypot(hov.x - d.x, hov.y - d.y) < 10 / V.z ? hov : null;
-      if (!m) { tip('물체 찾는 중…'); const r = await samQuery(it, [[d.x, d.y]], 0.9); m = r.a ? r : null; }
+      if (!m) { tip('물체 찾는 중…'); const r = await query(it, [[d.x, d.y]], 0.9); m = r.a ? r : null; }
       if (!m) { tip('여기서는 물체를 찾지 못했어요 · 끌어서 영역을 골라 보세요', 2400); return; }
       applyMask(it, m.a, m.w, m.h, keep, null); tip((keep ? '살렸어요' : '지웠어요') + ' · Ctrl+Z로 취소', 1500);
     } else {                                    // 끌기: 네모에 걸친 물체 모두 (네모 안에 점을 고르게 찍어 각 점의 물체를 합침)
@@ -468,7 +561,9 @@ async function ensureFin(it) {
   if (it.fin && !it.dirty) return;
   tip('경계를 다듬는 중…'); await sleep(20);
   let a = it.alpha; if (it.srcA) { a = a.slice(); for (let i = 0; i < a.length; i++) if (it.srcA[i] < a[i]) a[i] = it.srcA[i]; }   // 원래 투명했던 곳은 살릴 수 없음
-  it.fin = refine(it.pxo, a, it.w, it.h, 0, !!it.srcA); it.dirty = false; tip(null);
+  if (it.flat) { const F = it.flat.F, o = new Uint8ClampedArray(F); for (let i = 0; i < a.length; i++) o[i * 4 + 3] = a[i]; it.fin = o; }      // 그림: 다듬지 않고 따낸 그대로
+  else it.fin = refine(it.pxo, a, it.w, it.h, 0, !!it.srcA);
+  it.dirty = false; tip(null);
 }
 async function output(it) {                     // 배경은 투명, 피사체에 맞춰 여백을 자름
   await ensureFin(it);
@@ -515,15 +610,17 @@ async function work() {
       const prev = cur; cur = it; st.view = 'edit'; st.act = 'drop'; setCanvas(); fitZoom(); syncUI();                 // 처리하는 동안 원본을 보여 줌
       const sub = (mode === 'lite' ? '화면이 잠시 멈출 수 있어요' : '보통 5~10초') + (left ? ' · 남은 사진 ' + left + '장' : '');
       busy(eng ? '지울 영역을 찾는 중…' : 'AI 모델 준비 중…', eng ? sub : ''); await sleep(30);
-      let done = false; const p = (cut ? Promise.resolve(srcA.slice()) : matte(it.src)).finally(() => done = true);   // 이미 배경이 없는 이미지는 그대로 시작
+      const fbg = cut ? null : flatBg(px, w, h), key = fbg && keyOut(px, w, h, fbg);
+      let done = false; const p = (cut ? Promise.resolve(srcA.slice()) : key ? Promise.resolve(key.alpha) : matte(it.src)).finally(() => done = true);   // 이미 배경이 없는 이미지는 그대로 시작
       (async () => { while (!eng && !done) await sleep(200); if (!done) busy('지울 영역을 찾는 중…', sub); })();
       try { it.alpha = await p; } catch (e) { cur = prev; setCanvas(); if (cur) fitZoom(); throw e; }
-      if (!cut) sweep(it.alpha, w, h, true);                                                                          // 떨어져 있는 부스러기·잔상 정리
+      if (key) { const fr = fragments(it.alpha, w, h, 2); it.flat = { F: key.F, frag: fr }; it.sam = 'ready'; it.samK = fr.gw / w; it.mw = fr.gw; it.mh = fr.gh; }
+      else if (!cut) sweep(it.alpha, w, h, true);                                                                          // 떨어져 있는 부스러기·잔상 정리
       it.alpha0 = it.alpha.slice();
       th.onclick = () => { if (cur !== it && !working) { cur = it; st.view = it.fin && !it.dirty ? 'result' : 'edit'; setCanvas(); fitZoom(); syncUI(); } };
       items.unshift(it); if (items.length > 8) { const old = items.pop(); old.thumb.remove(); samW && samW.postMessage({ type: 'drop', id: old.id }); }
-      $('#hist').prepend(th); thumb(it); busy(null); samEmbed(it); setCanvas(); syncUI();
-      if (!left) tip(cut ? '이미 배경이 없는 이미지예요 · 더 지울 곳만 골라 주세요' : '붉은 부분이 지워집니다 · 확인하고 [배경 지우기]를 누르세요', 4200);
+      $('#hist').prepend(th); thumb(it); busy(null); if (!it.flat) samEmbed(it); setCanvas(); syncUI();
+      if (!left) tip(cut ? '이미 배경이 없는 이미지예요 · 더 지울 곳만 골라 주세요' : it.flat ? '단색 배경 그림이라 배경색만 지웠어요 · 뺄 요소는 [지우기]로 누르거나 끌어 주세요' : '붉은 부분이 지워집니다 · 확인하고 [배경 지우기]를 누르세요', 4200);
     } catch (e) {
       busy(null); console.error(e); const msg = String(e && e.message || e);
       if (/^img:/.test(msg)) toast('이미지를 열 수 없어요', 2600);
