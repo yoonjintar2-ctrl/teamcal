@@ -40,7 +40,8 @@
   .opts>span{color:var(--sub)}
   input[type=range]{width:100%;accent-color:var(--ink)}
   .seg{display:flex;gap:6px;align-items:center}
-  .seg input[type=range]{flex:1}
+  .seg input[type=range]{flex:1;min-width:0}
+  .val{font-weight:500;font-size:12px;width:36px;text-align:right;color:var(--sub)}
   .seg button{padding:4px 12px;font-size:13px;border-radius:7px}
   .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   input[type=color]{width:30px;height:26px;border:1px solid var(--line);border-radius:7px;padding:2px;background:#fff;cursor:pointer}
@@ -69,7 +70,7 @@
  <div class="col side">
   <div class="opts">
     <span>그림자</span><label class="sw"><input type="checkbox" id="shadow"><i></i><b id="shTxt">없음</b></label>
-    <span>로고 크기</span><div class="seg"><button id="auto">자동</button><input type="range" id="scale" min="60" max="140" value="100"></div>
+    <span>로고 크기</span><div class="seg"><button id="auto">자동</button><input type="range" id="scale" min="10" max="200" value="60"><b id="scTxt" class="val"></b></div>
     <span>모서리 굴곡</span><input type="range" id="radius" min="0" max="50" value="22">
     <span>배경</span><div class="seg"><button data-bg="auto">자동</button><button data-bg="white">흰색</button><input type="color" id="bgc" value="#ffffff" title="직접 선택"></div>
   </div>
@@ -87,7 +88,7 @@ const dist = (r, g, b, c) => Math.sqrt((r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - 
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 
 /* ---------- 설정 ---------- */
-const st = { shadow: 0, scale: 100, radius: 22, bg: 'auto', bgc: '#ffffff' };
+const st = { shadow: 0, auto: true, scale: 60, radius: 22, bg: 'auto', bgc: '#ffffff' };
 const DEF = { ...st };
 const saveSt = () => {};
 /* 되돌리기(Ctrl+Z) */
@@ -149,172 +150,42 @@ function analyze(img, isSvg) {
   const soft = v => clamp((v - 18) / 52, 0, 1);
   const fgA = (x, y) => { const i = px(x, y), a = d[i + 3] / 255; return transparent ? a : a * soft(dist(d[i], d[i + 1], d[i + 2], bg)); };
 
-  const box = bbox((x, y) => fgA(x, y) > 0.35, 0, 0, w, h);
-  if (!box) return { logo: null, fill: transparent ? '#ffffff' : hex(bg) };
-
-  // 앱 아이콘(색 박스 안에 로고) 여부 확인
-  let fill = null;
-  const ar = box.w / box.h;
-  if (ar > 0.75 && ar < 1.33 && Math.min(box.w, box.h) >= 24) {
-    // 네 변마다 안쪽 6/10/15% 줄을 훑어 균일한 색 줄을 찾음
-    const uni = s => {
-      if (s.length < 7) return null;
-      const med = [0, 1, 2].map(c => s.map(v => v[c]).sort((p, q) => p - q)[s.length >> 1]);
-      return s.filter(v => dist(v[0], v[1], v[2], med) < 30).length >= s.length * 0.9 ? med : null;
-    };
-    const edges = [];
-    for (let side = 0; side < 4; side++) {
-      for (const ins of [0.06, 0.1, 0.15]) {
-        const s = [];
-        for (let k = 0; k <= 8; k++) {
-          const f = 0.3 + 0.4 * k / 8, q = side % 2 ? 1 - ins : ins;
-          const [fx, fy] = side < 2 ? [f, q] : [q, f];
-          const i = px(Math.floor(box.x + box.w * fx), Math.floor(box.y + box.h * fy));
-          if (d[i + 3] > 200) s.push([d[i], d[i + 1], d[i + 2]]);
-        }
-        const u = uni(s);
-        if (u && (transparent || dist(u[0], u[1], u[2], bg) > 12)) { edges.push(u); break; }
-      }
-    }
-    if (edges.length >= 3) {
-      const med = [0, 1, 2].map(c => edges.map(v => v[c]).sort((p, q) => p - q)[edges.length >> 1]);
-      if (edges.filter(v => dist(v[0], v[1], v[2], med) < 30).length >= 3) fill = med;
-    }
-    // 보조: 그래픽이 가장자리까지 닿는 아이콘 — 테두리 안쪽 줄에서 가장 많은 색
-    if (!fill) {
-      const bins = new Map(); let n = 0;
-      for (const ins of [0.04, 0.08]) for (let k = 0; k <= 32; k++) {
-        const f = 0.1 + 0.8 * k / 32;
-        for (const [fx, fy] of [[f, ins], [f, 1 - ins], [ins, f], [1 - ins, f]]) {
-          const i = px(Math.floor(box.x + box.w * fx), Math.floor(box.y + box.h * fy));
-          if (d[i + 3] < 200) continue; n++;
-          const key = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4);
-          let b = bins.get(key); if (!b) bins.set(key, b = [0, 0, 0, 0]);
-          b[0] += d[i]; b[1] += d[i + 1]; b[2] += d[i + 2]; b[3]++;
-        }
-      }
-      let best = null; for (const b of bins.values()) if (!best || b[3] > best[3]) best = b;
-      if (best && best[3] >= n * 0.5) {
-        const F = [best[0] / best[3], best[1] / best[3], best[2] / best[3]];
-        if (transparent || dist(F[0], F[1], F[2], bg) > 12) fill = F;
-      }
-    }
-    // 보조 2: 그라데이션 아이콘 — 꽉 찬 사각 모양이면 아이콘으로 보고 테두리 줄 색의 중간값을 바탕색으로
-    if (!fill) {
-      const sh = (x, y) => { const i = px(x, y); return transparent ? d[i + 3] > 128 : d[i + 3] > 128 && dist(d[i], d[i + 1], d[i + 2], bg) > 120; };
-      const b0 = bbox(sh, box.x, box.y, box.x + box.w, box.y + box.h);
-      if (b0 && b0.w / b0.h > 0.8 && b0.w / b0.h < 1.25) {
-        let full = 0, tot = 0;
-        for (let t = 0.3; t <= 0.7; t += 0.02) {
-          const y = Math.floor(b0.y + b0.h * t), x = Math.floor(b0.x + b0.w * t);
-          let l1 = -1, r1 = -1, t2 = -1, u2 = -1; // 첫·끝 위치 사이 길이 (글자 구멍 무시)
-          for (let xx = b0.x; xx < b0.x + b0.w; xx++) if (sh(xx, y)) { if (l1 < 0) l1 = xx; r1 = xx; }
-          for (let yy = b0.y; yy < b0.y + b0.h; yy++) if (sh(x, yy)) { if (t2 < 0) t2 = yy; u2 = yy; }
-          const c1 = l1 < 0 ? 0 : r1 - l1 + 1, c2 = t2 < 0 ? 0 : u2 - t2 + 1;
-          tot += 2; if (c1 >= b0.w * 0.93) full++; if (c2 >= b0.h * 0.93) full++;
-        }
-        if (full >= tot * 0.9) {
-          const sm = [];
-          for (let k = 0; k <= 20; k++) { const f = 0.2 + 0.6 * k / 20;
-            for (const [fx, fy] of [[f, 0.06], [f, 0.94], [0.06, f], [0.94, f]]) { const i = px(Math.floor(b0.x + b0.w * fx), Math.floor(b0.y + b0.h * fy)); sm.push([d[i], d[i + 1], d[i + 2]]); } }
-          fill = [0, 1, 2].map(c => sm.map(v => v[c]).sort((p, q) => p - q)[sm.length >> 1]);
-        }
-      }
-    }
+  // 불투명 이미지: 테두리와 이어진 바탕만 지움 (로고 안의 같은 색은 그대로 둠)
+  let bgm = null;
+  if (!transparent) {
+    bgm = new Uint8Array(w * h); const q = [];
+    const isBg = p => { const i = p * 4; return dist(d[i], d[i + 1], d[i + 2], bg) < 40; };
+    const push = p => { if (!bgm[p] && isBg(p)) { bgm[p] = 1; q.push(p); } };
+    for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+    while (q.length) { const p = q.pop(), x = p % w;
+      if (x > 0) push(p - 1); if (x < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < w * (h - 1)) push(p + w); }
   }
-
-  const out = (bx, alphaF, base) => { // 크롭 + 배경색 걷어내기
-    const L = mk(bx.w, bx.h), lc = L.getContext('2d'), o = lc.createImageData(bx.w, bx.h), od = o.data;
-    for (let y = 0; y < bx.h; y++) for (let x = 0; x < bx.w; x++) {
-      const i = px(bx.x + x, bx.y + y), j = (y * bx.w + x) * 4, a = alphaF(bx.x + x, bx.y + y);
-      if (a <= 0.004) continue;
-      for (let c = 0; c < 3; c++) od[j + c] = base ? clamp((d[i + c] - (1 - a) * base[c]) / a, 0, 255) : d[i + c];
-      od[j + 3] = a * 255;
-    }
-    lc.putImageData(o, 0, 0); return L;
+  const aOf = (x, y) => {
+    if (transparent) return d[px(x, y) + 3] / 255;
+    const p = y * w + x;
+    const edge = bgm[p] || (x > 0 && bgm[p - 1]) || (x < w - 1 && bgm[p + 1]) || (y > 0 && bgm[p - w]) || (y < h - 1 && bgm[p + w]);
+    return edge ? fgA(x, y) : d[px(x, y) + 3] / 255;
   };
-
-  if (fill) {
-    // 아이콘 모양 = 바깥 배경과 다른 영역 (그림자는 제외되도록 기준을 높게)
-    const st2 = transparent ? 0 : Math.max(20, dist(fill[0], fill[1], fill[2], bg) * 0.5);
-    const shape = (x, y) => { const i = px(x, y); return transparent ? d[i + 3] > 128 : d[i + 3] > 128 && dist(d[i], d[i + 1], d[i + 2], bg) > st2; };
-    const ib = bbox(shape, box.x, box.y, box.x + box.w, box.y + box.h) || box;
-    const e = Math.max(2, Math.round(Math.max(ib.w, ib.h) * 0.02));
-    const rs = new Int32Array(ib.h * 2).fill(-1), cs = new Int32Array(ib.w * 2).fill(-1);
-    for (let y = 0; y < ib.h; y++) for (let x = 0; x < ib.w; x++) if (shape(ib.x + x, ib.y + y)) {
-      if (rs[y * 2] < 0) rs[y * 2] = x; rs[y * 2 + 1] = x;
-      if (cs[x * 2] < 0) cs[x * 2] = y; cs[x * 2 + 1] = y;
-    }
-    // 가운데 줄이 꽉 찬 사각 모양인지 확인
-    let full = 0, tot = 0;
-    for (let y = Math.floor(ib.h * 0.3); y < ib.h * 0.7; y++) { tot++; if (rs[y * 2] >= 0 && rs[y * 2 + 1] - rs[y * 2] + 1 >= ib.w * 0.93) full++; }
-    for (let x = Math.floor(ib.w * 0.3); x < ib.w * 0.7; x++) { tot++; if (cs[x * 2] >= 0 && cs[x * 2 + 1] - cs[x * 2] + 1 >= ib.h * 0.93) full++; }
-    const iar = ib.w / ib.h;
-    if (full >= tot * 0.9 && iar > 0.8 && iar < 1.25) {
-      const inside = (x, y) => {
-        const lx = x - ib.x, ly = y - ib.y;
-        if (lx < 0 || ly < 0 || lx >= ib.w || ly >= ib.h || rs[ly * 2] < 0 || cs[lx * 2] < 0) return false;
-        return lx >= rs[ly * 2] + e && lx <= rs[ly * 2 + 1] - e && ly >= cs[lx * 2] + e && ly <= cs[lx * 2 + 1] - e;
-      };
-      // 테두리 안쪽 줄이 한 색이 아니면(그라데이션·가장자리 그래픽) 아이콘을 통째로 사용
-      let ring = 0, rn = 0;
-      for (let k = 0; k <= 40; k++) {
-        const f = 0.15 + 0.7 * k / 40;
-        for (const [fx, fy] of [[f, 0.06], [f, 0.94], [0.06, f], [0.94, f]]) {
-          const i = px(Math.floor(ib.x + ib.w * fx), Math.floor(ib.y + ib.h * fy)); rn++;
-          if (dist(d[i], d[i + 1], d[i + 2], fill) < 35) ring++;
-        }
-      }
-      if (ring < rn * 0.9) {
-        const L = mk(ib.w, ib.h), lc = L.getContext('2d'), o = lc.createImageData(ib.w, ib.h), od = o.data, m2 = 2;
-        for (let y = 0; y < ib.h; y++) {
-          let a0 = rs[y * 2], b0 = rs[y * 2 + 1];
-          if (a0 < 0) continue;
-          a0 = Math.min(a0 + m2, b0); b0 = Math.max(b0 - m2, a0);
-          for (let x = 0; x < ib.w; x++) {
-            const sx = x < a0 ? a0 : x > b0 ? b0 : x, i = px(ib.x + sx, ib.y + y), j = (y * ib.w + x) * 4;
-            od[j] = d[i]; od[j + 1] = d[i + 1]; od[j + 2] = d[i + 2]; od[j + 3] = 255;
-          }
-        }
-        // 위·아래 빈 줄은 가까운 줄로 채움
-        let fy0 = 0; while (fy0 < ib.h && rs[fy0 * 2] < 0) fy0++;
-        let fy1 = ib.h - 1; while (fy1 > 0 && rs[fy1 * 2] < 0) fy1--;
-        for (let y = 0; y < ib.h; y++) if (y < fy0 || y > fy1) od.copyWithin(y * ib.w * 4, (y < fy0 ? fy0 : fy1) * ib.w * 4, ((y < fy0 ? fy0 : fy1) + 1) * ib.w * 4);
-        lc.putImageData(o, 0, 0);
-        return { logo: L, fill: hex(fill), iconSize: Math.max(ib.w, ib.h) };
-      }
-      const cA = (x, y) => { if (!inside(x, y)) return 0; const i = px(x, y); return soft(dist(d[i], d[i + 1], d[i + 2], fill)); };
-      const cb = bbox((x, y) => cA(x, y) > 0.35, ib.x, ib.y, ib.x + ib.w, ib.y + ib.h);
-      const r = { logo: null, fill: hex(fill), iconSize: Math.max(ib.w, ib.h) };
-      if (cb) {
-        const p = grow(cb, 2, w, h), g = e + 3;
-        let L = out(p, cA, fill);
-        const sides = [cb.x - ib.x <= g, ib.x + ib.w - (cb.x + cb.w) <= g, cb.y - ib.y <= g, ib.y + ib.h - (cb.y + cb.h) <= g];
-        if (sides.some(Boolean)) { // 가장자리에 닿은 그래픽은 끝까지 늘려 빈 띠가 안 생기게
-          const [sl, sr, stp, sb] = sides.map(v => v ? g : 0);
-          const L2 = mk(L.width + sl + sr, L.height + stp + sb), c2 = L2.getContext('2d');
-          const q = 4; // 가장자리 안쪽(온전한) 줄을 바깥까지 늘림
-          c2.drawImage(L, sl, stp);
-          if (stp) c2.drawImage(L, 0, q, L.width, 1, sl, 0, L.width, stp + q);
-          if (sb) c2.drawImage(L, 0, L.height - 1 - q, L.width, 1, sl, stp + L.height - q, L.width, sb + q);
-          if (sl) c2.drawImage(L2, sl + q, 0, 1, L2.height, 0, 0, sl + q, L2.height);
-          if (sr) c2.drawImage(L2, sl + L.width - 1 - q, 0, 1, L2.height, sl + L.width - q, 0, sr + q, L2.height);
-          L = L2; p.x -= sl; p.y -= stp;
-        }
-        r.logo = L;
-        // 그래픽이 아이콘 가장자리까지 닿으면 원래 위치 유지, 아니면 가운데로
-        r.kx = cb.x - ib.x <= g || ib.x + ib.w - (cb.x + cb.w) <= g;
-        r.ky = cb.y - ib.y <= g || ib.y + ib.h - (cb.y + cb.h) <= g;
-        r.ox = p.x - (ib.x + ib.w / 2); r.oy = p.y - (ib.y + ib.h / 2);
-      }
-      return r;
-    }
-  }
-
-  const p = grow(box, 2, w, h);
+  const box = bbox((x, y) => aOf(x, y) > 0.35, 0, 0, w, h);
   let f = transparent ? [255, 255, 255] : bg;
   if (dist(f[0], f[1], f[2], [255, 255, 255]) < 14) f = [255, 255, 255];
-  return { logo: out(p, fgA, transparent ? null : bg), fill: hex(f) };
+  if (!box) return { logo: null, fill: hex(f), rec: 60 };
+  const p = grow(box, 2, w, h);
+  const L = mk(p.w, p.h), lc = L.getContext('2d'), o = lc.createImageData(p.w, p.h), od = o.data;
+  let solid = 0;
+  for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) {
+    const i = px(p.x + x, p.y + y), j = (y * p.w + x) * 4, a = aOf(p.x + x, p.y + y);
+    if (a > 0.5) solid++;
+    if (a <= 0.004) continue;
+    for (let c = 0; c < 3; c++) od[j + c] = transparent ? d[i + c] : clamp((d[i + c] - (1 - a) * bg[c]) / a, 0, 255);
+    od[j + 3] = a * 255;
+  }
+  lc.putImageData(o, 0, 0);
+  // 추천 크기(박스 대비 긴 변 %): 꽉 찬 정사각 로고는 박스에 꽉, 그 외는 면적 기준
+  const ar = p.w / p.h, full = solid >= p.w * p.h * 0.8 && ar > 0.8 && ar < 1.25;
+  const rec = full ? 100 : Math.round(Math.min(0.56 / Math.sqrt(p.w * p.h) * Math.max(p.w, p.h), 0.82) * 100);
+  return { logo: L, fill: hex(f), rec };
 }
 const grow = (b, g, w, h) => { const x = Math.max(0, b.x - g), y = Math.max(0, b.y - g); return { x, y, w: Math.min(w, b.x + b.w + g) - x, h: Math.min(h, b.y + b.h + g) - y }; };
 
@@ -331,18 +202,10 @@ function render(it) {
   const L = it.logo;
   if (L) {
     x.save(); rr(x, pad, pad, S, r); x.clip();
-    const k = st.scale / 100;
-    let s;
-    if (it.iconSize) s = S / it.iconSize * k;                    // 아이콘: 원래 비율 유지
-    else {                                                        // 일반 로고: 면적 기준 + 가로/세로 한도
-      const mx = S * Math.min(0.94, 0.82 * k);
-      s = Math.min(S * 0.56 * k / Math.sqrt(L.width * L.height), mx / L.width, mx / L.height);
-    }
+    const s = S * (st.auto ? it.rec : st.scale) / 100 / Math.max(L.width, L.height); // 긴 변 = 박스의 n%
     const dw = L.width * s, dh = L.height * s;
     x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-    const X = it.kx ? pad + S / 2 + it.ox * s : pad + (S - dw) / 2;
-    const Y = it.ky ? pad + S / 2 + it.oy * s : pad + (S - dh) / 2;
-    x.drawImage(L, X, Y, dw, dh);
+    x.drawImage(L, pad + (S - dw) / 2, pad + (S - dh) / 2, dw, dh);
     x.restore();
   }
   return c;
@@ -431,8 +294,8 @@ $('#paste').onclick = async () => {
   } catch (e) { toast('붙여넣기 권한이 없어요 · Ctrl+V를 눌러주세요'); }
 };
 let dragSnap = false;
-for (const id of ['scale', 'radius']) { $('#' + id).oninput = e => { if (!dragSnap) { snap(); dragSnap = true; } st[id] = +e.target.value; update(false); }; $('#' + id).onchange = () => { dragSnap = false; copyOut(true); }; }
-$('#auto').onclick = () => { if (st.scale === DEF.scale) return; snap(); st.scale = DEF.scale; update(true); };
+for (const id of ['scale', 'radius']) { $('#' + id).oninput = e => { if (!dragSnap) { snap(); dragSnap = true; } st[id] = +e.target.value; if (id === 'scale') st.auto = false; update(false); }; $('#' + id).onchange = () => { dragSnap = false; copyOut(true); }; }
+$('#auto').onclick = () => { if (st.auto) return; snap(); st.auto = true; update(true); };
 $('#bgc').oninput = e => { if (!dragSnap) { snap(); dragSnap = true; } st.bg = 'custom'; st.bgc = e.target.value; update(false); };
 $('#bgc').onchange = () => { dragSnap = false; copyOut(true); };
 
@@ -440,7 +303,8 @@ function syncUI() {
   $('#shadow').checked = !!st.shadow; $('#shTxt').textContent = st.shadow ? '있음' : '없음';
   document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === st.bg));
   $('#bgc').classList.toggle('on', st.bg === 'custom'); $('#bgc').value = st.bgc;
-  $('#auto').classList.toggle('on', st.scale === DEF.scale); $('#scale').value = st.scale; $('#radius').value = st.radius;
+  const sv = st.auto && cur ? cur.rec : st.scale;
+  $('#auto').classList.toggle('on', st.auto); $('#scale').value = sv; $('#scTxt').textContent = sv + '%'; $('#radius').value = st.radius;
 }
 syncUI();
 </script>
