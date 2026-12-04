@@ -4104,7 +4104,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204135556';
+var BUILD_ID='20261204135720';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -6029,6 +6029,7 @@ function goTab(name){
 function closeDD(){ document.querySelectorAll('#tabs .ddwrap.open').forEach(function(w){ w.classList.remove('open','hot'); }); }
 /* 메뉴 하나를 누르면 옆 메뉴들까지 한 판으로 같이 펼침 — 패널을 첫 메뉴 아래부터 나란히 붙여 배치 */
 function openAllDD(hot){
+  if($('ddToolCnt')&&S.tools) $('ddToolCnt').textContent=S.tools.length||'';
   var ws=[].slice.call(document.querySelectorAll('#tabs .ddwrap')); if(!ws.length) return;
   if(window.innerWidth<=760){ hot.classList.add('open','hot'); hot.querySelector('.dd').style.left=''; return; }   /* 휴대폰은 누른 메뉴만 */
   ws.forEach(function(w){ w.classList.add('open'); w.classList.toggle('hot',w===hot); w.querySelector('.dd').style.minHeight=''; });
