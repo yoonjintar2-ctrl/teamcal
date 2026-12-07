@@ -224,6 +224,9 @@ table.sched tbody td.histhl{outline:3px solid #FF8A00!important;outline-offset:-
 .ctxmenu{position:fixed;z-index:220;display:none;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px;min-width:150px;
   box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:13px}
 .ctxmenu.show{display:block}
+.ctxmenu .cm-x{position:absolute;top:6px;right:6px;width:26px;height:26px;padding:0;justify-content:center;font-size:13px;color:var(--tx3);border-radius:7px}
+.ctxmenu .cm-x:hover{background:var(--bg2,#F1F3F6);color:var(--tx)}
+.ctxmenu .cm-x+.cm-h{padding-right:34px}
 .ctxmenu button{display:flex;align-items:center;gap:7px;width:100%;border:none;background:none;padding:7px 10px;border-radius:7px;cursor:pointer;text-align:left;color:var(--tx)}
 .ctxmenu button:hover{background:var(--accent-soft);color:var(--accent)}
 .ctxmenu .cm-h{font-size:11px;color:var(--tx4);padding:4px 10px 2px}
@@ -3533,7 +3536,7 @@ document.addEventListener('pointerdown',function(ev){
   if(ev.target.closest('#notePop')||ev.target.closest('.notestack')||ev.target.closest('#ctxMenu')) return;
   closeNotePop();
 },true);
-document.addEventListener('keydown',function(ev){ if(ev.key==='Escape') closeNotePop(); });
+document.addEventListener('keydown',function(ev){ if(ev.key==='Escape'){ closeNotePop(); $('ctxMenu').classList.remove('show'); } });
 /* 칸으로 이동해 쪽지 팝업 열기 */
 function noteGoto(n,open){
   var c=el('#sTbody .cell[data-d="'+normDate(n.date)+'"][data-m="'+n.member_id+'"]');
@@ -3608,7 +3611,7 @@ function showCellMenu(td,cx0,cy0){
   NOTE.ctx={d:c.dataset.d,m:c.dataset.m,td:td,fx:Math.min(.94,Math.max(.06,(ev.clientX-tr0.left)/tr0.width)),fy:Math.min(.9,Math.max(.1,(ev.clientY-tr0.top)/tr0.height))};
   var m=c.dataset.m==='__c__'?null:memberById(c.dataset.m), dd=parseD(c.dataset.d);
   var menu=$('ctxMenu');
-  menu.innerHTML='<div class="cm-h">'+(dd.getMonth()+1)+'/'+dd.getDate()+'('+DOW[dd.getDay()]+') · '+esc(m?m.name:'공통 일정')+'</div>'+
+  menu.innerHTML='<button class="cm-x" data-cmx title="닫기 (Esc)">✕</button><div class="cm-h">'+(dd.getMonth()+1)+'/'+dd.getDate()+'('+DOW[dd.getDay()]+') · '+esc(m?m.name:'공통 일정')+'</div>'+
     '<button data-cm="note">'+NOTE_ICO.replace('<svg','<svg width="14" height="14"')+' 쪽지 붙이기</button>'+
     (canEditCell(c.dataset.m)?'<button data-cm="edit"><span style="width:14px;text-align:center">✎</span> 일정 편집</button>':'<div class="cm-h" style="padding-top:0">남의 일정은 쪽지·이모지만 붙일 수 있어요</div>')+
     (S.sb&&MISSING.stickers?'':'<div class="cm-h">이모지 붙이기 · 누른 자리에 붙어요</div><div class="cm-emo">'+STK_SET.map(function(e){ return '<button data-emo="'+e+'" title="'+e+'">'+e+'</button>'; }).join('')+'</div>');
@@ -3617,6 +3620,7 @@ function showCellMenu(td,cx0,cy0){
 }
 $('ctxMenu').addEventListener('click',function(ev){
   ev.stopPropagation();
+  if(ev.target.closest('[data-cmx]')){ $('ctxMenu').classList.remove('show'); return; }
   var eb=ev.target.closest('[data-emo]'); if(eb&&NOTE.ctx){ $('ctxMenu').classList.remove('show'); stickerAdd(NOTE.ctx,eb.dataset.emo); return; }
   var b=ev.target.closest('[data-cm]'); if(!b||!NOTE.ctx) return;
   $('ctxMenu').classList.remove('show');
@@ -4154,7 +4158,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261204224824';
+var BUILD_ID='20261207133317';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
