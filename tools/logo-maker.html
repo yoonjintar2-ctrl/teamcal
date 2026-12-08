@@ -570,7 +570,7 @@ function handle(files, dt) {
    → 로고(위키미디어) · 홈페이지 아이콘 · 공식 계정 프로필(X·유튜브·깃허브) · 단색 심볼 로 넓혀서 한 화면에 모음 */
 const J = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), enc = encodeURIComponent;
 const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&', CM = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&';
-const APP = r => ({ name: r.trackName, thumb: r.artworkUrl100, full: (r.artworkUrl512 || r.artworkUrl100).replace(/\/\d+x\d+bb\.\w+$/, '/1024x1024bb.png') });
+const APP = r => ({ name: r.trackName, tag: '앱스토어', thumb: r.artworkUrl100, full: (r.artworkUrl512 || r.artworkUrl100).replace(/\/\d+x\d+bb\.\w+$/, '/1024x1024bb.png') });
 const slug = t => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const base = h => { const p = h.split('.'); return p[p.length > 2 && /^(co|or|go|ne|ac|com)$/.test(p[p.length - 2]) ? p.length - 3 : p.length - 2] || p[0]; };   // toss.im → toss · coway.co.kr → coway
 const probe = u => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = u; });
@@ -588,13 +588,15 @@ async function brandInfo(q) {                                          // 위키
   const e = (await J(WD + 'action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|')).catch(() => ({}))).entities || {};
   const val = (x, p) => ((x.claims || {})[p] || []).map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean);
   const kr = id => e[id] && [...val(e[id], 'P17'), ...val(e[id], 'P495')].some(v => v.id === 'Q884') ? 0 : 1;
-  for (const id of ids.sort((a, b) => kr(a) - kr(b))) { const x = e[id]; if (!x) continue;
+  const rk = id => !e[id] ? 9 : kr(id) * 2 + (val(e[id], 'P154').length || val(e[id], 'P8972').length ? 0 : 1);     // 한국 브랜드 > 로고 있음
+  const best = Math.min(...ids.map(rk));
+  for (const id of ids.filter(i => rk(i) === best)) { const x = e[id]; if (!x) continue;
     const fs = [...val(x, 'P154'), ...val(x, 'P8972')], web = val(x, 'P856'), en = x.labels && x.labels.en && x.labels.en.value;
     if (!fs.length && !web.length) continue;                           // 로고도 홈페이지도 없으면 브랜드가 아닌 것(동음이의어)
     o.files.push(...fs); if (en) o.names.push(en);
     for (const u of web.slice(0, 2)) { try { o.hosts.push(new URL(u).hostname.replace(/^www\./, '')); } catch (err) {} }
     o.x.push(...val(x, 'P2002').slice(0, 1)); o.yt.push(...val(x, 'P11245').slice(0, 1)); o.apps.push(...val(x, 'P3861').slice(0, 1)); }
-  o.hosts = [...new Set(o.hosts)].slice(0, 3); return o;
+  const hb = new Set(); o.hosts = o.hosts.filter(h => !hb.has(base(h)) && hb.add(base(h))).slice(0, 2); return o;
 }
 async function srcLogos(q, o) {                                        // 위키미디어: 등록된 로고 파일 + 제목에 이름과 '로고'가 함께 있는 그림
   const terms = [...new Set([q, ...o.names.slice(0, 2)].map(t => t.toLowerCase()))], pg = j => Object.values(j.query && j.query.pages || {}), key = t => t.toLowerCase().replace(/[\s_-]+/g, '');
@@ -604,6 +606,14 @@ async function srcLogos(q, o) {                                        // 위키
   const pages = (await Promise.all(jobs.map(p => Promise.resolve(p).catch(() => [])))).flat(), out = [];
   for (const p of pages) { const i = p.imageinfo && p.imageinfo[0]; if (!i || !i.thumburl || !/png|svg|jpeg|webp/.test(i.mime)) continue; out.push({ name: p.title.replace(/^File:|\.\w+$/g, ''), thumb: i.thumburl.replace(/\/(\d+)px-/, (m, n) => +n > 250 ? '/250px-' : m), full: i.thumburl }); }
   return out.slice(0, 24);
+}
+async function srcPlay(q) {                                          // 구글 플레이 검색 결과(공개 페이지를 글로 읽어 주는 서비스를 거침)
+  const s = await fetch('https://r.jina.ai/https://play.google.com/store/search?c=apps&hl=ko&gl=KR&q=' + enc(q)).then(r => { if (!r.ok) throw 0; return r.text(); });
+  const key = t => (t || '').toLowerCase().replace(/\s+/g, ''), k = key(q), seen = new Set(), all = [];
+  for (const m of s.matchAll(/!\[[^\]]*아이콘 이미지\]\((https:\/\/play-lh\.googleusercontent\.com\/[A-Za-z0-9_-]+)[^)]*\)\s*\n+([^\n!\[]+)\n+([^\n!\[]*)/g)) {
+    if (seen.has(m[1])) continue; seen.add(m[1]); all.push({ name: m[2].trim(), dev: m[3].trim(), tag: '플레이', thumb: m[1] + '=s160', full: m[1] + '=s1024' }); }
+  const hit = all.filter(r => key(r.name).includes(k) || key(r.dev).includes(k));
+  return hit.length ? hit.slice(0, 6) : all.slice(0, 2);
 }
 const srcOfficialApps = o => Promise.all(o.apps.slice(0, 2).map(id => J('https://itunes.apple.com/lookup?country=KR&id=' + id).then(j => j.results.filter(r => r.artworkUrl100).map(APP)).catch(() => []))).then(l => l.flat());
 async function srcSite(h) {                                            // 공식 홈페이지 아이콘: 두 군데서 받아 큰 쪽, 너무 작으면(120px 미만) 버림
@@ -632,7 +642,7 @@ function search(q) {
       const b = el('button', r.pad ? 'pad' : ''), im = new Image(); b.type = 'button'; b.title = r.name; im.alt = ''; if (r.cors) im.crossOrigin = 'anonymous';
       im.onerror = () => { b.remove(); if (!into.lastChild.firstChild) into.replaceChildren(); }; im.src = r.thumb; b.append(im); if (r.tag) b.append(el('i', '', r.tag)); b.onclick = () => pick(r, b); into.lastChild.append(b); } };
   const run = (k, p) => { left++; Promise.resolve(p).catch(() => []).then(l => { add(k, l); done(); }); };
-  run('app', srcApps(q));
+  run('app', srcApps(q)); run('app', srcPlay(q));
   left++; brandInfo(q).catch(() => ({ files: [], names: [], hosts: [], x: [], yt: [], apps: [] })).then(o => { if (seq !== sseq) return;
     run('app', srcOfficialApps(o)); run('lg', srcLogos(q, o)); for (const h of o.hosts) run('off', srcSite(h)); run('off', srcAccounts(o)); run('off', srcSymbols(o)); done(); });
 }
