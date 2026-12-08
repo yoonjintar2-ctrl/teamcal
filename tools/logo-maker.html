@@ -33,12 +33,13 @@
   .grid button:hover{border-color:var(--ink)}
   .grid button.busy{opacity:.4}
   .grid img{width:100%;height:100%;object-fit:contain;display:block}
-  .grid.lg img{padding:7px}
+  .grid.lg img,.grid button.pad img{padding:7px}
+  .grid button{position:relative}
+  .grid button i{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:9.5px;font-weight:600;line-height:1;color:#fff;background:rgba(0,0,0,.62);padding:2.5px 4px;border-radius:4px}
   #res .msg{font-size:13px;color:var(--sub);text-align:center;line-height:1.7;padding:110px 0 0}
   #res .msg.sm{padding:22px 0 6px}
   #res .more[hidden]{display:none}
   #res .more{margin:14px 0 2px;font-size:12px;color:var(--sub);text-align:center;line-height:1.7}
-  #res .more a{color:var(--acc);text-decoration:none;font-weight:600}
   #back{position:absolute;left:8px;top:8px;font-size:12px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.94)}
   #stage.has{border-style:solid;border-color:var(--line)}
   #stage canvas{max-width:86%;max-height:86%}
@@ -564,55 +565,81 @@ function handle(files, dt) {
   if (/^(https?:|data:image)/.test(u)) loadURL(u.replace(/&amp;/g, '&'));
 }
 
-/* ---------- 브랜드 검색: 앱 아이콘(앱스토어) + 로고(위키미디어) ---------- */
+/* ---------- 브랜드 검색 ----------
+   이름 → ① 앱스토어 앱 아이콘 ② 위키에 등록된 그 브랜드의 정보(로고 파일·공식 홈페이지·공식 계정·앱 번호)
+   → 로고(위키미디어) · 홈페이지 아이콘 · 공식 계정 프로필(X·유튜브·깃허브) · 단색 심볼 로 넓혀서 한 화면에 모음 */
 const J = u => fetch(u).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }), enc = encodeURIComponent;
+const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&', CM = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&';
+const APP = r => ({ name: r.trackName, thumb: r.artworkUrl100, full: (r.artworkUrl512 || r.artworkUrl100).replace(/\/\d+x\d+bb\.\w+$/, '/1024x1024bb.png') });
+const slug = t => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const base = h => { const p = h.split('.'); return p[p.length > 2 && /^(co|or|go|ne|ac|com)$/.test(p[p.length - 2]) ? p.length - 3 : p.length - 2] || p[0]; };   // toss.im → toss · coway.co.kr → coway
+const probe = u => new Promise(r => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = u; });
 let sres = null, sseq = 0;
 async function srcApps(q) {
   const j = await J('https://itunes.apple.com/search?country=KR&lang=ko_kr&entity=software&limit=8&term=' + enc(q));
   const key = t => (t || '').toLowerCase().replace(/\s+/g, ''), k = key(q), all = j.results.filter(r => r.artworkUrl100), hit = all.filter(r => key(r.trackName).includes(k) || key(r.sellerName).includes(k));
-  const list = hit.length ? [...hit, ...all.filter(r => !hit.includes(r)).slice(0, Math.max(0, 4 - hit.length))] : all.slice(0, 4);      // 이름이 맞는 앱 먼저, 모자라면 한 줄만 채움
-  return list.map(r => ({ name: r.trackName, thumb: r.artworkUrl100, full: (r.artworkUrl512 || r.artworkUrl100).replace(/\/\d+x\d+bb\.\w+$/, '/1024x1024bb.png') }));
+  return (hit.length ? [...hit, ...all.filter(r => !hit.includes(r)).slice(0, Math.max(0, 4 - hit.length))] : all.slice(0, 4)).map(APP);      // 이름이 맞는 앱 먼저, 모자라면 한 줄만 채움
 }
-async function srcLogos(q) {
-  const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&', CM = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&';
-  const langs = /[가-힣]/.test(q) ? ['ko'] : ['en', 'ko'];
+async function brandInfo(q) {                                          // 위키에 등록된, 이름이 정확히 같은 회사·서비스(없으면 맨 위 하나). 같은 이름이면 한국 브랜드 먼저
+  const langs = /[가-힣]/.test(q) ? ['ko'] : ['en', 'ko'], o = { files: [], names: [], hosts: [], x: [], yt: [], apps: [] };
   const found = await Promise.all(langs.map(l => J(WD + 'action=wbsearchentities&type=item&limit=7&language=' + l + '&uselang=' + l + '&search=' + enc(q)).catch(() => ({}))));
-  const hits = found.flatMap(f => f.search || []), same = hits.filter(h => h.match && (h.match.text || '').toLowerCase() === q.toLowerCase());      // 이름이 정확히 같은 것만(없으면 맨 위 하나)
-  const ids = [...new Set((same.length ? same : hits.slice(0, 1)).map(h => h.id))].slice(0, 12), files = [], names = [];
-  if (ids.length) {                                                   // 그 이름의 회사·서비스에 등록된 공식 로고 파일
-    const e = await J(WD + 'action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|')).catch(() => ({}));
-    const kr = id => { const x = (e.entities || {})[id]; return x && x.claims && [...(x.claims.P17 || []), ...(x.claims.P495 || [])].some(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === 'Q884') ? 0 : 1; };
-    ids.sort((a, b) => kr(a) - kr(b));                                 // 같은 이름이면 한국 브랜드 먼저
-    for (const id of ids) { const x = (e.entities || {})[id]; if (!x || !x.claims) continue;
-      const fs = [...(x.claims.P154 || []), ...(x.claims.P8972 || [])].map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean); if (!fs.length) continue;
-      files.push(...fs); const en = x.labels && x.labels.en && x.labels.en.value; if (en) names.push(en); }
-  }
-  const terms = [...new Set([q, ...names.slice(0, 2)].map(t => t.toLowerCase()))], pg = j => Object.values(j.query && j.query.pages || {});
-  const key = t => t.toLowerCase().replace(/[\s_-]+/g, '');
-  const ord = t => { const i = files.findIndex(f => f.replace(/_/g, ' ') === t.replace(/^File:/, '')); return i < 0 ? 99 : i; };
-  const jobs = [files.length ? J(CM + 'titles=' + enc(files.slice(0, 12).map(f => 'File:' + f).join('|'))).then(j => pg(j).sort((a, b) => ord(a.title) - ord(b.title))) : [],
-    ...terms.map(t => J(CM + 'generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=' + enc(t + ' logo')).then(j => pg(j).sort((a, b) => a.index - b.index).filter(p => key(p.title).includes(key(t)) && /logo|wordmark|symbol|emblem|icon|로고/i.test(p.title))))];   // 제목에 이름과 '로고'가 함께 있는 것만
-  const pages = (await Promise.all(jobs.map(p => Promise.resolve(p).catch(() => [])))).flat(), seen = new Set(), out = [];
-  for (const p of pages) { const i = p.imageinfo && p.imageinfo[0]; if (!i || !i.thumburl || !/png|svg|jpeg|webp/.test(i.mime) || seen.has(p.title)) continue; seen.add(p.title); out.push({ name: p.title.replace(/^File:|\.\w+$/g, ''), thumb: i.thumburl.replace(/\/(\d+)px-/, (m, n) => +n > 250 ? '/250px-' : m), full: i.thumburl }); }
+  const hits = found.flatMap(f => f.search || []), same = hits.filter(h => h.match && (h.match.text || '').toLowerCase() === q.toLowerCase());
+  const ids = [...new Set((same.length ? same : hits.slice(0, 1)).map(h => h.id))].slice(0, 12); if (!ids.length) return o;
+  const e = (await J(WD + 'action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|')).catch(() => ({}))).entities || {};
+  const val = (x, p) => ((x.claims || {})[p] || []).map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean);
+  const kr = id => e[id] && [...val(e[id], 'P17'), ...val(e[id], 'P495')].some(v => v.id === 'Q884') ? 0 : 1;
+  for (const id of ids.sort((a, b) => kr(a) - kr(b))) { const x = e[id]; if (!x) continue;
+    const fs = [...val(x, 'P154'), ...val(x, 'P8972')], web = val(x, 'P856'), en = x.labels && x.labels.en && x.labels.en.value;
+    if (!fs.length && !web.length) continue;                           // 로고도 홈페이지도 없으면 브랜드가 아닌 것(동음이의어)
+    o.files.push(...fs); if (en) o.names.push(en);
+    for (const u of web.slice(0, 2)) { try { o.hosts.push(new URL(u).hostname.replace(/^www\./, '')); } catch (err) {} }
+    o.x.push(...val(x, 'P2002').slice(0, 1)); o.yt.push(...val(x, 'P11245').slice(0, 1)); o.apps.push(...val(x, 'P3861').slice(0, 1)); }
+  o.hosts = [...new Set(o.hosts)].slice(0, 3); return o;
+}
+async function srcLogos(q, o) {                                        // 위키미디어: 등록된 로고 파일 + 제목에 이름과 '로고'가 함께 있는 그림
+  const terms = [...new Set([q, ...o.names.slice(0, 2)].map(t => t.toLowerCase()))], pg = j => Object.values(j.query && j.query.pages || {}), key = t => t.toLowerCase().replace(/[\s_-]+/g, '');
+  const ord = t => { const i = o.files.findIndex(f => f.replace(/_/g, ' ') === t.replace(/^File:/, '')); return i < 0 ? 99 : i; };
+  const jobs = [o.files.length ? J(CM + 'titles=' + enc(o.files.slice(0, 12).map(f => 'File:' + f).join('|'))).then(j => pg(j).sort((a, b) => ord(a.title) - ord(b.title))) : [],
+    ...terms.map(t => J(CM + 'generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=' + enc(t + ' logo')).then(j => pg(j).sort((a, b) => a.index - b.index).filter(p => key(p.title).includes(key(t)) && /logo|wordmark|symbol|emblem|icon|로고/i.test(p.title))))];
+  const pages = (await Promise.all(jobs.map(p => Promise.resolve(p).catch(() => [])))).flat(), out = [];
+  for (const p of pages) { const i = p.imageinfo && p.imageinfo[0]; if (!i || !i.thumburl || !/png|svg|jpeg|webp/.test(i.mime)) continue; out.push({ name: p.title.replace(/^File:|\.\w+$/g, ''), thumb: i.thumburl.replace(/\/(\d+)px-/, (m, n) => +n > 250 ? '/250px-' : m), full: i.thumburl }); }
   return out.slice(0, 24);
 }
+const srcOfficialApps = o => Promise.all(o.apps.slice(0, 2).map(id => J('https://itunes.apple.com/lookup?country=KR&id=' + id).then(j => j.results.filter(r => r.artworkUrl100).map(APP)).catch(() => []))).then(l => l.flat());
+async function srcSite(h) {                                            // 공식 홈페이지 아이콘: 두 군데서 받아 큰 쪽, 너무 작으면(120px 미만) 버림
+  const us = ['https://wsrv.nl/?output=png&url=' + enc('https://www.google.com/s2/favicons?sz=256&domain=' + h), 'https://icon.horse/icon/' + h], ws = await Promise.all(us.map(probe)), i = ws[1] > ws[0] ? 1 : 0;
+  return ws[i] >= 120 ? [{ name: h, tag: '홈페이지', thumb: us[i], full: us[i] }] : [];
+}
+async function srcAccounts(o) {                                        // 공식 계정 프로필 사진
+  const out = [], av = (kind, id, tag) => ({ name: tag + ' ' + id, tag, cors: 1, thumb: 'https://unavatar.io/' + kind + '/' + enc(id) + '?fallback=false', full: 'https://unavatar.io/' + kind + '/' + enc(id) + '?fallback=false' });
+  if (o.x[0]) out.push(av('x', o.x[0], 'X')); if (o.yt[0]) out.push(av('youtube', o.yt[0], '유튜브'));
+  for (const g of [...new Set(o.hosts.map(base))].slice(0, 2)) { const u = await J('https://api.github.com/users/' + enc(g)).catch(() => null); if (u && u.type === 'Organization' && u.avatar_url) out.push({ name: '깃허브 ' + g, tag: '깃허브', thumb: u.avatar_url + '&s=160', full: u.avatar_url + '&s=460' }); }
+  return out;
+}
+const srcSymbols = o => [...new Set([...o.names.map(slug), ...o.hosts.map(base)].filter(Boolean))].slice(0, 3).map(sl => ({ name: sl, tag: '심볼', pad: 1, thumb: 'https://cdn.simpleicons.org/' + sl, full: 'https://cdn.simpleicons.org/' + sl }));
+
 function showRes() { $('#res').hidden = false; $('#back').hidden = true; }
 function hideRes() { $('#res').hidden = true; $('#back').hidden = !sres; }
-async function search(q) {
+function search(q) {
   q = q.trim(); if (!q) return; const seq = ++sseq, box = $('#res'), el = (t, c, x) => Object.assign(document.createElement(t), { className: c || '', textContent: x || '' }); sres = q;
-  const A = el('div'), L = el('div'), wait = el('div', 'msg', '검색 중…'), m = el('p', 'more'), a = el('a', '', '구글 이미지에서 찾기 ↗'); a.href = 'https://www.google.com/search?tbm=isch&q=' + enc(q + ' 로고'); a.target = '_blank'; a.rel = 'noopener';
-  m.append('원하는 로고가 없으면 ', a, el('br'), '이미지를 복사한 뒤 여기서 Ctrl+V'); m.hidden = true; box.replaceChildren(A, L, wait, m); box.scrollTop = 0; showRes();
-  let n = 0, left = 2;
-  const sec = (into, title, list, cls) => { if (seq !== sseq) return; n += list.length; left--;
-    if (list.length) { const g = el('div', 'grid ' + cls);
-      for (const r of list) { const b = el('button'), im = new Image(); b.type = 'button'; b.title = r.name; im.alt = ''; im.onerror = () => b.remove(); im.src = r.thumb; b.append(im); b.onclick = () => pick(r, b); g.append(b); }
-      into.append(el('h2', '', title), g); wait.className = 'msg sm'; }
-    if (!left) { m.hidden = false; if (n) wait.remove(); else { wait.className = 'msg'; wait.innerHTML = '결과가 없어요<br>영문 이름으로도 검색해 보세요'; } } };
-  srcApps(q).catch(() => []).then(l => sec(A, '앱 아이콘', l, 'app')); srcLogos(q).catch(() => []).then(l => sec(L, '로고', l, 'lg'));
+  const S = { app: ['앱 아이콘', el('div')], lg: ['로고', el('div')], off: ['홈페이지 · 공식 계정', el('div')] }, wait = el('div', 'msg', '검색 중…'), more = el('p', 'more', '원하는 로고가 없으면 이미지를 복사해 Ctrl+V'), seen = new Set();
+  more.hidden = true; box.replaceChildren(S.app[1], S.lg[1], S.off[1], wait, more); box.scrollTop = 0; showRes();
+  let n = 0, left = 0;
+  const done = () => { if (--left || seq !== sseq) return; more.hidden = false; if (n) wait.remove(); else { wait.className = 'msg'; wait.innerHTML = '결과가 없어요<br>영문 이름으로도 검색해 보세요'; } };
+  const add = (k, list) => { if (seq !== sseq) return; const [title, into] = S[k];
+    for (const r of list) { if (seen.has(r.full)) continue; seen.add(r.full);
+      if (!into.firstChild) into.append(el('h2', '', title), el('div', 'grid ' + k)); n++; wait.className = 'msg sm';
+      const b = el('button', r.pad ? 'pad' : ''), im = new Image(); b.type = 'button'; b.title = r.name; im.alt = ''; if (r.cors) im.crossOrigin = 'anonymous';
+      im.onerror = () => { b.remove(); if (!into.lastChild.firstChild) into.replaceChildren(); }; im.src = r.thumb; b.append(im); if (r.tag) b.append(el('i', '', r.tag)); b.onclick = () => pick(r, b); into.lastChild.append(b); } };
+  const run = (k, p) => { left++; Promise.resolve(p).catch(() => []).then(l => { add(k, l); done(); }); };
+  run('app', srcApps(q));
+  left++; brandInfo(q).catch(() => ({ files: [], names: [], hosts: [], x: [], yt: [], apps: [] })).then(o => { if (seq !== sseq) return;
+    run('app', srcOfficialApps(o)); run('lg', srcLogos(q, o)); for (const h of o.hosts) run('off', srcSite(h)); run('off', srcAccounts(o)); run('off', srcSymbols(o)); done(); });
 }
 async function pick(r, b) {                                           // 고르면 바로 박스로 만들어 복사
   if (b.classList.contains('busy')) return; b.classList.add('busy');
-  try { const bl = await fetch(r.full).then(x => { if (!x.ok) throw 0; return x.blob(); }); handle([new File([bl], r.name.replace(/[\\/:*?"<>|.]/g, ' ').trim().slice(0, 40) + '.png', { type: /^image\//.test(bl.type) ? bl.type : 'image/png' })]); }
+  try { const bl = await fetch(r.full).then(x => { if (!x.ok) throw 0; return x.blob(); }), type = /^image\//.test(bl.type) ? bl.type : 'image/png';
+    handle([new File([bl], r.name.replace(/[\\/:*?"<>|.]/g, ' ').trim().slice(0, 40) + (/svg/.test(type) ? '.svg' : '.png'), { type })]); }
   catch (e) { toast('이 이미지는 못 가져왔어요 · 다른 걸 골라 주세요'); }
   b.classList.remove('busy');
 }
