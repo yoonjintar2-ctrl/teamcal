@@ -57,7 +57,7 @@
   button:hover{border-color:#bbb}
   button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
   button:disabled{opacity:.4;cursor:default}
-  .opts{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:72px 1fr;gap:12px 10px;align-items:center;font-size:13px}
+  .opts{width:100%;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:72px minmax(0,1fr);gap:12px 10px;align-items:center;font-size:13px}
   .opts>span{color:var(--sub)}
   input[type=range]{width:100%;accent-color:var(--ink)}
   .seg{display:flex;gap:6px;align-items:center}
@@ -67,8 +67,8 @@
   .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .seg button{display:inline-flex;align-items:center;gap:6px}
   .dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.45);flex:none}
-  .d3 button{flex:1;flex-direction:column;gap:3px;padding:6px 0 5px;font-size:12px}
-  .d3 svg{width:34px;height:34px;display:block}
+  .d3 button{flex:1;min-width:0;flex-direction:column;gap:3px;padding:6px 0 5px;font-size:11.5px;letter-spacing:-0.3px}
+  .d3 svg{width:30px;height:30px;display:block}
   #hist{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-content:flex-start;max-width:100%;max-height:250px;overflow-y:auto}
   #hist canvas{width:52px;height:52px;border-radius:8px;cursor:pointer;border:1.5px solid transparent;background:#fff}
   #hist canvas.cur{border-color:var(--ink)}
@@ -102,7 +102,7 @@
     <span>그림자</span><label class="sw"><input type="checkbox" id="shadow"><i></i><b id="shTxt">없음</b></label>
     <span>로고 크기</span><div class="seg"><input type="range" id="scale" min="10" max="200" value="60"><b id="scTxt" class="val"></b></div>
     <span>모서리 굴곡</span><div class="seg"><input type="range" id="radius" min="0" max="50" value="22"><b id="rdTxt" class="val"></b></div>
-    <span>입체</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button><button data-d3="K">쿠션</button></div>
+    <span>입체</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button><button data-d3="K">쿠션</button><button data-d3="G">유리</button></div>
     <span>배경</span><div class="seg"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="fill" title="남는 공간을 로고 바탕색으로 채움"><i class="dot" id="fillDot"></i>채우기</button></div>
   </div>
   <div id="hist"></div>
@@ -397,6 +397,59 @@ function cushion(it, o) {
   return c;
 }
 
+/* ---------- 유리 입체 ----------
+   거의 투명한 유리판 + 안쪽 두꺼운 흰 테 빛 + 바깥 얇은 흰 선 + 로고에 쓰인 색으로 물든 가장자리 + 로고 색을 머금은 그림자 */
+const GLASS = { tint: 0, clear: 0.12, milk: 0.18, line: 1, lineW: 0.007, rim: 0.8, rimW: 0.085, gloss: 0.3, iri: 1.0, iriW: 0.065, innerShade: 0.12, logoShadow: 0.22, drop: 0.35 };
+function glassTile(it, o) {
+  const S = 512, pad = st.shadow ? Math.round(S * 0.16) : 0, W = S + pad * 2, r = Math.max(1, S * st.radius / 100), L = it.logo, hw = S / 2;
+  const fc = rgbOf(bgOf(it) || '#ffffff'), lum = lumOf(fc), useTint = o.tint && lum < 0.92;
+  const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  // 로고에서 쓰인 주요 색(채도 있는 색 우선) 2~3개를 뽑아 테두리 색으로
+  const pal = (() => { const out = []; if (!L) return out; const k = mk(48, 48), kx = k.getContext('2d'); kx.drawImage(L, 0, 0, 48, 48); const D = kx.getImageData(0, 0, 48, 48).data, bins = new Map();
+    for (let i = 0; i < D.length; i += 4) { if (D[i + 3] < 160) continue; const R = D[i], G = D[i + 1], B2 = D[i + 2], mxv = Math.max(R, G, B2), mnv = Math.min(R, G, B2), sat = mxv ? (mxv - mnv) / mxv : 0;
+      const key = (R >> 5) + ',' + (G >> 5) + ',' + (B2 >> 5), e = bins.get(key) || { n: 0, r: 0, g: 0, b: 0, s: 0 }; e.n++; e.r += R; e.g += G; e.b += B2; e.s += sat; bins.set(key, e); }
+    const arr = [...bins.values()].map(e => ({ c: [e.r / e.n, e.g / e.n, e.b / e.n], w: e.n * (0.25 + e.s / e.n) })).sort((a, b) => b.w - a.w);
+    for (const a of arr) { if (out.length >= 3) break; if (out.every(c => Math.hypot(c[0] - a.c[0], c[1] - a.c[1], c[2] - a.c[2]) > 60)) out.push(a.c); }
+    return out; })();
+  const base = pal.length ? pal : [fc];
+  const ring = base.length === 1 ? [base[0], base[0].map(v => v + (255 - v) * 0.55), base[0]] : base;   // 한 가지 색이면 밝은 톤과 번갈아
+  const lc = ring.map(c => c.map(v => Math.min(255, v + (255 - v) * 0.25) / 255));       // 테에 쓰일 때는 살짝 밝게
+  const ringAt = t => { const n = lc.length, f = ((t % 1) + 1) % 1 * n, i = Math.floor(f), u = f - i, a = lc[i % n], b2 = lc[(i + 1) % n], e = u * u * (3 - 2 * u); return a.map((v, j) => v + (b2[j] - v) * e); };
+  const body = mk(S, S), b = body.getContext('2d'), img = b.createImageData(S, S), d = img.data;
+  const m = mk(S, S), mx = m.getContext('2d'); rr(mx, 0, 0, S, r); mx.fillStyle = '#fff'; mx.fill(); const M = mx.getImageData(0, 0, S, S).data;
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) { const p = (py * S + px) * 4, cov = M[p + 3] / 255; if (!cov) continue;
+    const X = px + 0.5 - hw, Y = py + 0.5 - hw, qx = Math.abs(X) - (hw - r), qy = Math.abs(Y) - (hw - r), ox = Math.max(qx, 0), oy = Math.max(qy, 0), ol = Math.hypot(ox, oy);
+    const din = Math.max(0, -(ol + Math.min(Math.max(qx, qy), 0) - r)) / S;          // 테두리에서 안쪽으로 떨어진 거리(판 크기 대비)
+    let gx, gy; if (ol > 0) { gx = ox / ol * Math.sign(X); gy = oy / ol * Math.sign(Y); } else if (qx > qy) { gx = Math.sign(X); gy = 0; } else { gx = 0; gy = Math.sign(Y); }
+    const lit = 0.5 + 0.5 * -(gx * 0.6 + gy * 0.8);                                // 1 = 왼쪽 위, 0 = 오른쪽 아래
+    // 유리 바탕: 가운데는 거의 투명, 위쪽이 살짝 더 하얗게
+    let a = o.clear + o.milk * (0.6 + 0.4 * (1 - (Y / hw + 1) / 2));
+    let col = useTint ? fc.map(v => v / 255) : [1, 1, 1];
+    if (useTint) { a = o.tintA; const top = 1 - (Y / hw + 1) / 2; col = col.map(v => Math.min(1, v + (1 - v) * o.tintLight * (lum < 0.35 ? 0.3 : 1) * top)); }   // 위가 밝은 컬러 유리
+    // 흰 빛(더하기): 바깥 얇은 선 + 안쪽 두꺼운 테 빛 + 왼쪽 위 광택
+    let w = o.line * (1 - sm(0, o.lineW, din)) * (0.55 + 0.45 * lit);
+    w += o.rim * (1 - sm(0, o.rimW, din)) * (0.35 + 0.65 * lit);
+    w += o.gloss * sm(0.9, 0.2, Math.hypot(X / hw + 0.75, Y / hw + 0.85)) * (1 - sm(0, 0.1, din) * 0.3);
+    // 무지갯빛 가장자리: 테를 따라 색이 돌아감
+    const ang = Math.atan2(Y, X) / (Math.PI * 2) + 0.5, iri = o.iri * (1 - sm(0.004, o.iriW, din)) * sm(0, 0.006, din);
+    const ic = ringAt(ang + 0.12);                                                  // 로고 색을 따라 테두리를 돎
+    const A = Math.min(1, a + w + iri * 0.6);
+    const ish = o.innerShade * (1 - sm(0, o.rimW * 1.4, din)) * (1 - lit);           // 오른쪽 아래 안쪽은 살짝 그늘(두께)
+    col = col.map(v => v * (1 - ish));
+    for (let c = 0; c < 3; c++) d[p + c] = 255 * Math.min(1, (col[c] * a + w + ic[c] * iri) / Math.max(1e-3, A));
+    d[p + 3] = 255 * A * cov;
+  }
+  b.putImageData(img, 0, 0);
+  if (L) { const s = S * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s;
+    b.save(); rr(b, 0, 0, S, r); b.clip(); b.shadowColor = 'rgba(0,0,0,' + o.logoShadow + ')'; b.shadowBlur = S * 0.03; b.shadowOffsetY = S * 0.015; b.imageSmoothingQuality = 'high'; b.drawImage(L, (S - dw) / 2, (S - dh) / 2, dw, dh); b.restore(); }
+  const c = mk(W, W), x = c.getContext('2d');
+  if (st.shadow) { const sc = useTint ? fc : (base[0] || [120, 110, 170]).map(Math.round);                      // 그림자도 유리 색을 머금은 옅은 빛
+    x.save(); x.shadowColor = 'rgba(' + sc.join(',') + ',' + o.drop + ')'; x.shadowBlur = S * 0.11; x.shadowOffsetY = S * 0.06; rr(x, pad, pad, S, r); x.fillStyle = '#000'; x.fill(); x.restore();
+    x.save(); x.globalCompositeOperation = 'destination-out'; rr(x, pad, pad, S, r); x.fill(); x.restore(); }
+  x.drawImage(body, pad, pad);
+  return c;
+}
+
 /* ---------- 3D 입체 ---------- */
 const rgbOf = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
 const lumOf = c => (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
@@ -551,8 +604,9 @@ function d3Icon(o) {
 }
 // 작은 그림에서도 두께가 보이도록 버튼 그림은 두께·기울기를 조금 과장
 const D3I = { '': { rx: 0, ry: 0, rz: 0, T: 0, cam: 4 }, A: { ...V3.A, rx: 0.34, ry: -0.34, T: 0.3 }, B: { ...V3.B, T: 0.38 }, C: { ...V3.C, T: 0.38 } };
+const GLASS_ICON = '<svg viewBox="0 0 30 30" fill="none" stroke="currentColor"><rect x="3.5" y="3.5" width="23" height="23" rx="7.5" stroke-width="1.1"/><rect x="5.6" y="5.6" width="18.8" height="18.8" rx="5.6" stroke-width="2.2" stroke-opacity="0.22"/><path d="M8 13.5C8 10 10 8 13.5 8" stroke-width="1.3" stroke-linecap="round"/></svg>';
 const CUSHION_ICON = '<svg viewBox="0 0 30 30" fill="currentColor" stroke="currentColor"><rect x="3.5" y="3.5" width="23" height="23" rx="7.5" fill-opacity="0.12" stroke-width="1.1"/><rect x="6.5" y="6.5" width="17" height="17" rx="5" fill="none" stroke-width="0.7" stroke-opacity="0.45"/><path d="M7.5 15.5C7.5 10.5 10.5 7.5 15.5 7.5" fill="none" stroke-width="1.6" stroke-linecap="round"/><circle cx="22" cy="8.2" r="1" stroke="none"/></svg>';
-document.querySelectorAll('[data-d3]').forEach(b => b.insertAdjacentHTML('afterbegin', b.dataset.d3 === 'K' ? CUSHION_ICON : d3Icon(D3I[b.dataset.d3])));
+document.querySelectorAll('[data-d3]').forEach(b => b.insertAdjacentHTML('afterbegin', b.dataset.d3 === 'K' ? CUSHION_ICON : b.dataset.d3 === 'G' ? GLASS_ICON : d3Icon(D3I[b.dataset.d3])));
 
 /* ---------- 상태/UI ---------- */
 let items = [], cur = null, outC = null;
@@ -561,7 +615,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('s
 function update(copy) {
   syncUI(); saveSt();
   if (!cur) return;
-  outC = st.d3 === 'K' ? cushion(cur, CUSHION) : st.d3 ? make3d(cur, V3[st.d3]) : render(cur);
+  outC = st.d3 === 'G' ? glassTile(cur, GLASS) : st.d3 === 'K' ? cushion(cur, CUSHION) : st.d3 ? make3d(cur, V3[st.d3]) : render(cur);
   $('#stage').replaceChildren(outC); $('#stage').classList.add('has');
   $('#copy').disabled = $('#save').disabled = false;
   const t = cur.thumb, tx = t.getContext('2d'), tk = Math.min(t.width / outC.width, t.height / outC.height), tw = outC.width * tk, th2 = outC.height * tk;
