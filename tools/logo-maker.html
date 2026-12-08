@@ -580,13 +580,16 @@ async function srcLogos(q) {
   const ids = [...new Set(found.flatMap(f => (f.search || []).map(s => s.id)))].slice(0, 12), files = [], names = [];
   if (ids.length) {                                                   // 그 이름의 회사·서비스에 등록된 공식 로고 파일
     const e = await J(WD + 'action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|')).catch(() => ({}));
+    const kr = id => { const x = (e.entities || {})[id]; return x && x.claims && (x.claims.P17 || []).some(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === 'Q884') ? 0 : 1; };
+    ids.sort((a, b) => kr(a) - kr(b));                                 // 같은 이름이면 한국 브랜드 먼저
     for (const id of ids) { const x = (e.entities || {})[id]; if (!x || !x.claims) continue;
       const fs = [...(x.claims.P154 || []), ...(x.claims.P8972 || [])].map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean); if (!fs.length) continue;
       files.push(...fs); const en = x.labels && x.labels.en && x.labels.en.value; if (en) names.push(en); }
   }
   const terms = [...new Set([q, ...names.slice(0, 2)].map(t => t.toLowerCase()))], pg = j => Object.values(j.query && j.query.pages || {});
   const key = t => t.toLowerCase().replace(/[\s_-]+/g, '');
-  const jobs = [files.length ? J(CM + 'titles=' + enc(files.slice(0, 12).map(f => 'File:' + f).join('|'))).then(pg) : [],
+  const ord = t => { const i = files.findIndex(f => f.replace(/_/g, ' ') === t.replace(/^File:/, '')); return i < 0 ? 99 : i; };
+  const jobs = [files.length ? J(CM + 'titles=' + enc(files.slice(0, 12).map(f => 'File:' + f).join('|'))).then(j => pg(j).sort((a, b) => ord(a.title) - ord(b.title))) : [],
     ...terms.map(t => J(CM + 'generator=search&gsrnamespace=6&gsrlimit=12&gsrsearch=' + enc(t + ' logo')).then(j => pg(j).sort((a, b) => a.index - b.index).filter(p => key(p.title).includes(key(t)) && /logo|wordmark|symbol|emblem|icon|로고/i.test(p.title))))];   // 제목에 이름과 '로고'가 함께 있는 것만
   const pages = (await Promise.all(jobs.map(p => Promise.resolve(p).catch(() => [])))).flat(), seen = new Set(), out = [];
   for (const p of pages) { const i = p.imageinfo && p.imageinfo[0]; if (!i || !i.thumburl || !/png|svg|jpeg|webp/.test(i.mime) || seen.has(p.title)) continue; seen.add(p.title); out.push({ name: p.title.replace(/^File:|\.\w+$/g, ''), thumb: i.thumburl.replace(/\/(\d+)px-/, (m, n) => +n > 250 ? '/250px-' : m), full: i.thumburl }); }
