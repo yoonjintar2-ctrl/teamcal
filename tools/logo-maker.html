@@ -577,10 +577,11 @@ async function srcLogos(q) {
   const WD = 'https://www.wikidata.org/w/api.php?format=json&origin=*&', CM = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&prop=imageinfo&iiprop=url|mime&iiurlwidth=960&';
   const langs = /[가-힣]/.test(q) ? ['ko'] : ['en', 'ko'];
   const found = await Promise.all(langs.map(l => J(WD + 'action=wbsearchentities&type=item&limit=7&language=' + l + '&uselang=' + l + '&search=' + enc(q)).catch(() => ({}))));
-  const ids = [...new Set(found.flatMap(f => (f.search || []).map(s => s.id)))].slice(0, 12), files = [], names = [];
+  const hits = found.flatMap(f => f.search || []), same = hits.filter(h => h.match && (h.match.text || '').toLowerCase() === q.toLowerCase());      // 이름이 정확히 같은 것만(없으면 맨 위 하나)
+  const ids = [...new Set((same.length ? same : hits.slice(0, 1)).map(h => h.id))].slice(0, 12), files = [], names = [];
   if (ids.length) {                                                   // 그 이름의 회사·서비스에 등록된 공식 로고 파일
     const e = await J(WD + 'action=wbgetentities&props=claims|labels&languages=en&ids=' + ids.join('|')).catch(() => ({}));
-    const kr = id => { const x = (e.entities || {})[id]; return x && x.claims && (x.claims.P17 || []).some(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === 'Q884') ? 0 : 1; };
+    const kr = id => { const x = (e.entities || {})[id]; return x && x.claims && [...(x.claims.P17 || []), ...(x.claims.P495 || [])].some(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value.id === 'Q884') ? 0 : 1; };
     ids.sort((a, b) => kr(a) - kr(b));                                 // 같은 이름이면 한국 브랜드 먼저
     for (const id of ids) { const x = (e.entities || {})[id]; if (!x || !x.claims) continue;
       const fs = [...(x.claims.P154 || []), ...(x.claims.P8972 || [])].map(c => c.mainsnak && c.mainsnak.datavalue && c.mainsnak.datavalue.value).filter(Boolean); if (!fs.length) continue;
