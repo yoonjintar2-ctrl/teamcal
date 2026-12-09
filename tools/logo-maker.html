@@ -102,8 +102,8 @@
     <span>그림자</span><label class="sw"><input type="checkbox" id="shadow"><i></i><b id="shTxt">없음</b></label>
     <span>로고 크기</span><div class="seg"><input type="range" id="scale" min="10" max="200" value="60"><b id="scTxt" class="val"></b></div>
     <span>모서리 굴곡</span><div class="seg"><input type="range" id="radius" min="0" max="50" value="22"><b id="rdTxt" class="val"></b></div>
-    <span>방향</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button><button data-d3="D">위에서</button></div>
-    <span>질감</span><div class="seg"><button data-tex="base">기본</button><button data-tex="cushion">쿠션</button><button data-tex="glass">유리</button></div>
+    <span>방향</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button><button data-d3="D" title="아래에서 올려다본 각도">아래</button><button data-d3="E">눕힘</button></div>
+    <span>질감</span><div class="seg d3 tex"><button data-tex="base">기본</button><button data-tex="cushion">쿠션</button><button data-tex="glass">유리</button></div>
     <span>로고 돌출</span><div class="seg"><button data-lift="0">붙임</button><button data-lift="1">살짝</button><button data-lift="2">많이</button></div>
     <span>배경</span><div class="seg"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="fill" title="남는 공간을 로고 바탕색으로 채움"><i class="dot" id="fillDot"></i>채우기</button></div>
   </div>
@@ -455,7 +455,8 @@ const V3 = {
   A: { rx: 0.20, ry: -0.20, rz: 0, T: 0.15, cam: 4.5 },
   B: { rx: 0.36, ry: -0.44, rz: 0.13, T: 0.2, cam: 4 },
   C: { rx: 0.36, ry: 0.44, rz: -0.13, T: 0.2, cam: 4 },
-  D: { rx: -0.5, ry: 0, rz: 0, T: 0.18, cam: 4 },      // 위에서: 내려다봐서 윗면 두께가 보임
+  D: { rx: 0.5, ry: 0, rz: 0, T: 0.18, cam: 4 },       // 아래에서: 올려다봐서 아랫면 두께가 보임
+  E: { rx: 1.0, ry: 0, rz: -0.32, T: 0.1, cam: 4, lay: 1 },   // 눕힘: 바닥에 눕혀 놓고 비스듬히 내려다봄
 };
 const TEX = { base: 1, cushion: 1, glass: 1 };
 
@@ -533,7 +534,7 @@ function make3d(it, o) {
     for (const [u, v] of [[t * F, m], [t * F, F - m], [m, t * F], [F - m, t * F]]) { const j = (Math.floor(v) * F + Math.floor(u)) * 4; if (fd[j + 3] > 250) { acc[0] += fd[j]; acc[1] += fd[j + 1]; acc[2] += fd[j + 2]; cnt++; } }
   }
   const sc = cnt ? acc.map(v => v / cnt) : rgbOf(fill), dark = lumOf(sc) < 0.14;
-  const sideCol = sh => isGlass ? 'rgba(' + sc.map(v => Math.round(v + (255 - v) * (0.55 + 0.3 * sh))).join(',') + ',0.62)' : 'rgb(' + sc.map(v => Math.round(dark ? v + (255 - v) * (0.05 + 0.13 * sh) : v * (0.6 + 0.26 * sh))).join(',') + ')';
+  const sideCol = sh => isGlass ? 'rgb(' + sc.map(v => Math.round(v + (255 - v) * (0.72 + 0.2 * sh))).join(',') + ')' : 'rgb(' + sc.map(v => Math.round(dark ? v + (255 - v) * (0.05 + 0.13 * sh) : v * (0.6 + 0.26 * sh))).join(',') + ')';
 
   const c = mk(W, W), x = c.getContext('2d');
   // 둥근 사각 윤곽
@@ -544,7 +545,9 @@ function make3d(it, o) {
   // 바닥 그림자
   const all = front.concat(back), xs = all.map(p => p[0]), ys = all.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), yb = Math.max(...ys);
-  if (st.shadow) { x.save(); x.filter = 'blur(' + W * 0.014 + 'px)'; x.fillStyle = 'rgba(0,0,0,0.20)';
+  if (st.shadow && o.lay) { const fl = outl.map(([u, v]) => P(u, v, -o.T - 0.01)); x.save(); x.filter = 'blur(' + W * 0.016 + 'px)'; x.fillStyle = 'rgba(0,0,0,0.38)';   // 바닥에 닿은 그림자
+    x.beginPath(); fl.forEach((p, i) => i ? x.lineTo(p[0], p[1] + W * 0.022) : x.moveTo(p[0], p[1] + W * 0.022)); x.closePath(); x.fill(); x.restore(); }
+  else if (st.shadow) { x.save(); x.filter = 'blur(' + W * 0.014 + 'px)'; x.fillStyle = 'rgba(0,0,0,0.20)';
     x.beginPath(); x.ellipse((x0 + x1) / 2, yb + W * 0.05, (x1 - x0) * 0.4, W * 0.013, 0, 0, Math.PI * 2); x.fill(); x.restore(); }
   // 옆면: 보이는 조각만, 방향에 따라 명암
   const Lt = [-0.42, -0.72, 0.55], n = outl.length;
@@ -579,7 +582,7 @@ function make3d(it, o) {
   }
   fx.putImageData(fo, 0, 0); x.drawImage(fc, bx0, by0);
   // 축소(안티에일리어싱) + 내용에 맞춰 자르기
-  const pad = W * 0.02, cx0 = Math.max(0, x0 - pad), cx1 = Math.min(W, x1 + pad), cy0 = Math.max(0, Math.min(...ys) - pad), cy1 = Math.min(W, yb + (st.shadow ? W * 0.1 : pad));
+  const pad = W * 0.02, cx0 = Math.max(0, x0 - pad), cx1 = Math.min(W, x1 + pad), cy0 = Math.max(0, Math.min(...ys) - pad), cy1 = Math.min(W, yb + (st.shadow ? W * (o.lay ? 0.04 : 0.1) : pad));
   const out = mk(Math.round((cx1 - cx0) / SS), Math.round((cy1 - cy0) / SS)), ox = out.getContext('2d');
   ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high';
   ox.drawImage(c, cx0, cy0, cx1 - cx0, cy1 - cy0, 0, 0, out.width, out.height);
@@ -609,8 +612,15 @@ function d3Icon(o) {
     '<path stroke-width="1.1" fill-opacity="0.12" d="' + path(front) + '"/></svg>';
 }
 // 작은 그림에서도 두께가 보이도록 버튼 그림은 두께·기울기를 조금 과장
-const D3I = { '': { rx: 0, ry: 0, rz: 0, T: 0, cam: 4 }, A: { ...V3.A, rx: 0.34, ry: -0.34, T: 0.3 }, B: { ...V3.B, T: 0.38 }, C: { ...V3.C, T: 0.38 }, D: { ...V3.D, T: 0.34 } };
+const D3I = { '': { rx: 0, ry: 0, rz: 0, T: 0, cam: 4 }, A: { ...V3.A, rx: 0.34, ry: -0.34, T: 0.3 }, B: { ...V3.B, T: 0.38 }, C: { ...V3.C, T: 0.38 }, D: { ...V3.D, T: 0.34 }, E: { ...V3.E, T: 0.22 } };
 document.querySelectorAll('[data-d3]').forEach(b => b.insertAdjacentHTML('afterbegin', d3Icon(D3I[b.dataset.d3])));
+// 질감 버튼 그림: 같은 단색 선으로 표면 차이만
+const TEXI = {
+  base: '<svg viewBox="0 0 30 30" fill="currentColor" stroke="currentColor" stroke-linejoin="round"><rect x="4" y="4" width="22" height="22" rx="6" fill-opacity="0.12" stroke-width="1.1"/><path d="M6.6 13V9.6A3 3 0 0 1 9.6 6.6H13" fill="none" stroke-width="1.4" stroke-linecap="round" stroke-opacity="0.55"/></svg>',
+  cushion: '<svg viewBox="0 0 30 30" fill="currentColor" stroke="currentColor" stroke-linejoin="round"><rect x="4" y="4" width="22" height="22" rx="8" fill-opacity="0.2" stroke-width="1.1"/><rect x="7.2" y="7.2" width="15.6" height="15.6" rx="5" fill="none" stroke-width="0.8" stroke-opacity="0.4"/><path d="M8 15.5C8 10.8 10.8 8 15.5 8" fill="none" stroke-width="1.8" stroke-linecap="round"/><path d="M11 24.2h8" fill="none" stroke-width="1.1" stroke-linecap="round" stroke-opacity="0.5"/><circle cx="22.2" cy="8.6" r="1.1" stroke="none"/></svg>',
+  glass: '<svg viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-linejoin="round"><rect x="4" y="4" width="22" height="22" rx="7" stroke-width="1.1"/><rect x="6.3" y="6.3" width="17.4" height="17.4" rx="5" stroke-width="2.6" stroke-opacity="0.2"/><path d="M8.6 13.4C8.6 10.6 10.6 8.6 13.4 8.6" stroke-width="1.2" stroke-linecap="round"/><path d="M12 21.6l6-6" stroke-width="0.9" stroke-linecap="round" stroke-opacity="0.45"/></svg>',
+};
+document.querySelectorAll('[data-tex]').forEach(b => b.insertAdjacentHTML('afterbegin', TEXI[b.dataset.tex]));
 
 /* ---------- 상태/UI ---------- */
 let items = [], cur = null, outC = null;
