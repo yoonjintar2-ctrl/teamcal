@@ -365,14 +365,14 @@ function analyze(img, isSvg) {
   const fillc = ownBg ? hex(bg) : best ? hex([best[0] / best[3], best[1] / best[3], best[2] / best[3]]) : '#ffffff';
   // 기본 배경: 흰색. 원본에 색 바탕이 있었으면 채우기(그 색), 흰색에서 안 보이는 밝은 로고는 검정
   // 채우기는 자체 바탕이 있는 로고(채워진 도형·색 바탕 이미지)에만 — 글자만 있는 로고는 채우면 안 보이므로 제외
-  const tn = splitTones(od, p.w, p.h, full ? 'icon' : ownBg ? [p.x, p.y, w, h] : null, ownBg ? bg : null);   // 유리용: 바탕이 여러 톤이면 색면과 표식을 나눠 둠
+  const tn = splitTones(od, p.w, p.h, full ? 'icon' : ownBg ? [p.x, p.y, w, h] : null, ownBg ? bg : null, pic);   // 유리용: 바탕이 여러 톤이면 색면과 표식을 나눠 둠
   return { logo: L, fore: tn && tn.fore, tone: tn && tn.tone, toneRgb: tn && tn.rgb, fill: hex(f), rec, full, fillc, ownBg, canFill: ownBg || solid >= p0.w * p0.h * 0.8, bg0: ownBg ? 'fill' : light ? 'black' : 'white' };
 }
 /* 로고 안에서 '배경처럼 깔린 색면'(아이콘 가장자리까지 닿는 넓은 면 · 그러데이션 포함)과 그 위의 표식을 나눔
    - mode 'icon': 꽉 찬 정사각 아이콘 → 아이콘 둘레에서부터 색이 완만하게 이어지는 면
    - mode [x,y,W,H]: 한 가지 바탕색은 이미 걷어낸 그림 → 원본 그림의 가장자리에 길게 닿아 있는 면(두 번째 바탕 톤)
    표식이 남지 않거나 면이 좁으면 나누지 않음(일반 로고는 그대로) */
-function splitTones(od, w, h, mode, bgc) {
+function splitTones(od, w, h, mode, bgc, pic) {
   if (!mode || w < 24 || h < 24) return null;
   const N = w * h, op = q => od[q * 4 + 3] >= 200, tone = new Uint8Array(N), queue = new Int32Array(N); let qn = 0, seeds = 0;
   const seed = q => { if (!tone[q] && op(q)) { tone[q] = 1; queue[qn++] = q; seeds++; } };
@@ -399,6 +399,17 @@ function splitTones(od, w, h, mode, bgc) {
       if (!((l && r) || (u && d))) continue;
       if ((tq >= 0 && dc(q, od[tq * 4], od[tq * 4 + 1], od[tq * 4 + 2]) <= 130) || (bgc && dc(q, bgc[0], bgc[1], bgc[2]) <= 130)) add.push(q); }
     for (const q of add) tone[q] = 1; qn += add.length; }
+  if (pic) { // 그림 바탕: 표식에서 떨어져 남은 티끌·가는 선(번개 같은 그림 속 무늬)은 표식이 아니라 그림의 일부 → 색면으로 돌림
+    const lab = new Int32Array(N), stk = new Int32Array(N), comps = [null];
+    for (let s = 0; s < N; s++) { if (lab[s] || tone[s] || !op(s)) continue; const id = comps.length, c = { a: 0, x0: w, x1: 0, y0: h, y1: 0 }; let n = 0; stk[n++] = s; lab[s] = id;
+      while (n) { const q = stk[--n], x = q % w, y = (q / w) | 0; c.a++; if (x < c.x0) c.x0 = x; if (x > c.x1) c.x1 = x; if (y < c.y0) c.y0 = y; if (y > c.y1) c.y1 = y;
+        for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const m = yy * w + xx; if (lab[m] || tone[m] || !op(m)) continue; lab[m] = id; stk[n++] = m; } }
+      comps.push(c); }
+    let big = comps.filter(c => c && c.a >= N * 0.0025); if (!big.length && comps.length > 1) big = [comps.slice(1).reduce((a, c) => c.a > a.a ? c : a)];
+    if (big.length) { const X0 = Math.min(...big.map(c => c.x0)) - w * 0.08, X1 = Math.max(...big.map(c => c.x1)) + w * 0.08, Y0 = Math.min(...big.map(c => c.y0)) - h * 0.2, Y1 = Math.max(...big.map(c => c.y1)) + h * 0.2, drop = new Uint8Array(comps.length);
+      for (let k = 1; k < comps.length; k++) { const c = comps[k]; if (c.a >= N * 0.0025) continue; const cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1;
+        if (c.a < N * 0.00004 || (c.a < cw * ch * 0.14 && Math.max(cw, ch) > w * 0.06) || c.x0 < X0 || c.x1 > X1 || c.y0 < Y0 || c.y1 > Y1) drop[k] = 1; }
+      for (let q = 0; q < N; q++) if (drop[lab[q]]) { tone[q] = 1; qn++; } } }
   let nOp = 0; for (let q = 0; q < N; q++) if (od[q * 4 + 3] >= 128) nOp++;
   const nFore = nOp - qn; if (qn < N * 0.25 || nFore < N * 0.012 || nFore > nOp * 0.6) return null;   // 색면이 넓고, 그 위에 표식이 남아야 함
   const fore = mk(w, h), tc = mk(w, h), fd = new ImageData(w, h), td = new ImageData(w, h); let r = 0, g = 0, b = 0;
