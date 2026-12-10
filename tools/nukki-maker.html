@@ -71,9 +71,20 @@
   #clip{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;border:0;font-size:13.5px;font-weight:600;padding:10px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(10,102,255,.3);z-index:5}
   #clip[hidden]{display:none}
   @media (max-width:760px){#app{flex-direction:column}#side{width:auto;max-height:44%}}
+  /* ── 외부 공유 링크 복사 · 관리 주체 표시 ── */
+  .shbtn{position:fixed;top:12px;right:14px;z-index:20;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;font-weight:500;line-height:1;color:#1d1d1f;background:rgba(255,255,255,.94);border:1px solid #e5e5ea;border-radius:999px;padding:7px 12px 7px 10px;cursor:pointer;white-space:nowrap}
+  .shbtn:hover{border-color:#bbb}
+  .shbtn svg{width:14px;height:14px;flex:none;display:block}
+  .shbtn.ok{background:#1d1d1f;color:#fff;border-color:#1d1d1f}
+  .mnote{position:fixed;right:14px;bottom:10px;z-index:1;margin:0;font-size:11px;line-height:1.4;color:#a1a1a6;letter-spacing:-.2px;white-space:nowrap;pointer-events:none}
+  html.emb .mnote{right:96px;bottom:21px}
+  .mnote.flow{position:static;text-align:right;padding:4px 2px 0}
+  html.emb .mnote.flow{padding-bottom:34px}
+  @media (max-width:420px){.shbtn span{display:none}.shbtn{padding:7px}}
 </style>
 </head>
 <body>
+<button type="button" class="shbtn" id="shbtn" title="팀원이 아니어도 쓸 수 있는 이 툴의 주소를 복사해요"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9"/><path d="M9.2 6.8a3 3 0 0 0-4.2 0L2.7 9.1a3 3 0 0 0 4.2 4.2l.9-.9"/></svg><span>외부 공유 링크 복사</span></button>
 <div id="app">
   <div id="view">
     <div id="scroller"><div id="pad"><div id="wrap"><canvas id="cv"></canvas><canvas id="ov"></canvas></div></div></div>
@@ -95,6 +106,7 @@
     <div class="actions"><button id="save" disabled>저장</button><button id="open">열기</button><button id="paste">붙여넣기</button><button id="reset">새로고침</button></div>
     <div id="hist"></div>
     <p id="mode"></p>
+    <p class="mnote flow" style="margin-top:auto">SM C&amp;C 광고본부 미디어 3팀에서 관리 중인 툴입니다</p>
   </aside>
 </div>
 <input type="file" id="file" accept="image/*" multiple hidden>
@@ -690,6 +702,21 @@ $('#paste').onclick = async () => {
 document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => setAct(b.dataset.act));
 $('#undo').onclick = doUndo; $('#redo').onclick = doRedo; $('#resetMask').onclick = doReset;
 syncUI();
+</script>
+<script>
+/* 외부 공유 링크 복사: 로그인 없이 누구나 쓸 수 있는 이 툴의 주소를 복사 */
+(function () {
+  if (window.self !== window.top) document.documentElement.classList.add('emb');   // 팀 공유시트 안에서 열렸을 때
+  const b = document.getElementById('shbtn'); if (!b) return;
+  b.onclick = async () => {
+    const url = location.origin + location.pathname, s = b.querySelector('span'); let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; }
+    catch (e) { try { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch (e2) {} }
+    b.classList.toggle('ok', ok); s.textContent = ok ? '링크 복사됨' : '복사하지 못했어요';
+    setTimeout(() => { b.classList.remove('ok'); s.textContent = '외부 공유 링크 복사'; }, 1800);
+    if (ok && typeof toast === 'function') toast('링크 복사됨 · 팀원이 아니어도 이 주소로 바로 쓸 수 있어요');
+  };
+})();
 </script>
 </body>
 </html>
