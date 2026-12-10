@@ -89,7 +89,7 @@
   .shp{width:12px;height:12px;border:1.7px solid currentColor;border-radius:3.5px;display:inline-block;box-sizing:border-box}
   .shp.c{border-radius:50%}
   #radius:disabled{opacity:.35}
-  #hist{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-content:flex-start;max-width:100%;max-height:250px;overflow-y:auto}
+  #hist{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start;align-content:flex-start;max-width:100%;max-height:118px;overflow-y:auto}
   #hist canvas{width:52px;height:52px;border-radius:8px;cursor:pointer;border:1.5px solid transparent;background:#fff}
   #hist canvas.cur{border-color:var(--ink)}
   #toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
@@ -230,6 +230,17 @@ function analyze(img, isSvg) {
     while (q.length) { const p = q.pop(), x = p % w;
       if (x > 0) push(p - 1); if (x < w - 1) push(p + 1); if (p >= w) push(p - w); if (p < w * (h - 1)) push(p + w); }
   }
+  // 그림·그러데이션 바탕(일러스트가 깔린 앱 아이콘 등)은 한 가지 색으로 걷어내면 얼룩처럼 깨져 남음
+  // → 걷어낸 경계가 또렷한 선이 아니라 색이 서서히 변하는 자리에서 끊긴 것이면(경계의 20% 이상) 바탕을 걷어내지 않고 그림을 통째로 씀
+  let pic = false;
+  if (!transparent && w / h > 0.8 && w / h < 1.25 && dist(bg[0], bg[1], bg[2], [255, 255, 255]) >= 14) {
+    const D = p => { const i = p * 4; return dist(d[i], d[i + 1], d[i + 2], bg); }; let nb = 0, weak = 0;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const p = y * w + x;
+      if (bgm[p] || !((x > 0 && bgm[p - 1]) || (x < w - 1 && bgm[p + 1]) || (y > 0 && bgm[p - w]) || (y < h - 1 && bgm[p + w]))) continue;
+      let b = D(p); for (let r = 1; r <= 3 && b < 70; r++) for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const xx = x + k * r, yy = y + j * r; if (xx < 0 || yy < 0 || xx >= w || yy >= h || bgm[yy * w + xx]) continue; const v = D(yy * w + xx); if (v > b) b = v; }
+      nb++; if (b < 70) weak++; }
+    if (nb > (w + h) * 0.1 && weak >= nb * 0.2) { pic = true; bgm.fill(0); }
+  }
   // 자체 바탕이 없는 로고(글자 등)는 글자 속 빈 곳(o·b 안쪽)도 바탕 — 꽉 찬 아이콘은 안쪽 같은 색을 그대로 둠(엔카의 흰 글자)
   if (!transparent) {
     let x0 = w, x1 = -1, y0 = h, y1 = -1, n = 0;
@@ -276,7 +287,7 @@ function analyze(img, isSvg) {
   // 캡처한 아이콘 둘레에 번진 그림자 걷어내기 — 네 변이 또렷한 정사각 아이콘이고 바깥이 흐린 그림자일 때만
   const dd = (x, y) => { const i = px(clamp(x, 0, w - 1), clamp(y, 0, h - 1)); return dist(d[i], d[i + 1], d[i + 2], bg); };
   const core = (() => {
-    if (transparent || Math.min(box.w, box.h) < 40) return null;
+    if (transparent || pic || Math.min(box.w, box.h) < 40) return null;
     const J = 70, N = 21, e = [[], [], [], []], x1 = box.x + box.w - 1, y1 = box.y + box.h - 1;
     const mx = Math.round(box.x + box.w / 2), my = Math.round(box.y + box.h / 2);
     for (let k = 0; k < N; k++) {
@@ -354,14 +365,14 @@ function analyze(img, isSvg) {
   const fillc = ownBg ? hex(bg) : best ? hex([best[0] / best[3], best[1] / best[3], best[2] / best[3]]) : '#ffffff';
   // 기본 배경: 흰색. 원본에 색 바탕이 있었으면 채우기(그 색), 흰색에서 안 보이는 밝은 로고는 검정
   // 채우기는 자체 바탕이 있는 로고(채워진 도형·색 바탕 이미지)에만 — 글자만 있는 로고는 채우면 안 보이므로 제외
-  const tn = splitTones(od, p.w, p.h, full ? 'icon' : ownBg ? [p.x, p.y, w, h] : null);   // 유리용: 바탕이 여러 톤이면 색면과 표식을 나눠 둠
+  const tn = splitTones(od, p.w, p.h, full ? 'icon' : ownBg ? [p.x, p.y, w, h] : null, ownBg ? bg : null);   // 유리용: 바탕이 여러 톤이면 색면과 표식을 나눠 둠
   return { logo: L, fore: tn && tn.fore, tone: tn && tn.tone, toneRgb: tn && tn.rgb, fill: hex(f), rec, full, fillc, ownBg, canFill: ownBg || solid >= p0.w * p0.h * 0.8, bg0: ownBg ? 'fill' : light ? 'black' : 'white' };
 }
 /* 로고 안에서 '배경처럼 깔린 색면'(아이콘 가장자리까지 닿는 넓은 면 · 그러데이션 포함)과 그 위의 표식을 나눔
    - mode 'icon': 꽉 찬 정사각 아이콘 → 아이콘 둘레에서부터 색이 완만하게 이어지는 면
    - mode [x,y,W,H]: 한 가지 바탕색은 이미 걷어낸 그림 → 원본 그림의 가장자리에 길게 닿아 있는 면(두 번째 바탕 톤)
    표식이 남지 않거나 면이 좁으면 나누지 않음(일반 로고는 그대로) */
-function splitTones(od, w, h, mode) {
+function splitTones(od, w, h, mode, bgc) {
   if (!mode || w < 24 || h < 24) return null;
   const N = w * h, op = q => od[q * 4 + 3] >= 200, tone = new Uint8Array(N), queue = new Int32Array(N); let qn = 0, seeds = 0;
   const seed = q => { if (!tone[q] && op(q)) { tone[q] = 1; queue[qn++] = q; seeds++; } };
@@ -377,6 +388,17 @@ function splitTones(od, w, h, mode) {
   for (let i = 0; i < qn; i++) { const q = queue[i], x = q % w, c = q * 4;       // 색이 완만하게 이어지는 곳까지 번져 나감(또렷한 경계에서 멈춤)
     for (const n of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q - w, q + w]) { if (n < 0 || n >= N || tone[n] || !op(n)) continue; const m = n * 4;
       if (Math.abs(od[m] - od[c]) + Math.abs(od[m + 1] - od[c + 1]) + Math.abs(od[m + 2] - od[c + 2]) <= 22) { tone[n] = 1; queue[qn++] = n; } } }
+  { // 색면 경계에 남은 가는 이음선(두 색이 섞인 테)은 색면에 넣음 — 가늘고(6px 이하) 이웃 색면이나 걷어낸 바탕색과 비슷한 색일 때만(흰 글자 같은 표식은 그대로)
+    const R = 3, add = [], dc = (q, r, g, b) => Math.abs(od[q * 4] - r) + Math.abs(od[q * 4 + 1] - g) + Math.abs(od[q * 4 + 2] - b);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = y * w + x; if (tone[q] || !op(q)) continue; let l = 0, r = 0, u = 0, d = 0, tq = -1;
+      for (let k = 1; k <= R; k++) {
+        if (!l) { if (x - k < 0) l = 1; else { const n = q - k; if (tone[n] || !op(n)) { l = 1; if (tone[n]) tq = n; } } }
+        if (!r) { if (x + k >= w) r = 1; else { const n = q + k; if (tone[n] || !op(n)) { r = 1; if (tone[n]) tq = n; } } }
+        if (!u) { if (y - k < 0) u = 1; else { const n = q - k * w; if (tone[n] || !op(n)) { u = 1; if (tone[n]) tq = n; } } }
+        if (!d) { if (y + k >= h) d = 1; else { const n = q + k * w; if (tone[n] || !op(n)) { d = 1; if (tone[n]) tq = n; } } } }
+      if (!((l && r) || (u && d))) continue;
+      if ((tq >= 0 && dc(q, od[tq * 4], od[tq * 4 + 1], od[tq * 4 + 2]) <= 130) || (bgc && dc(q, bgc[0], bgc[1], bgc[2]) <= 130)) add.push(q); }
+    for (const q of add) tone[q] = 1; qn += add.length; }
   let nOp = 0; for (let q = 0; q < N; q++) if (od[q * 4 + 3] >= 128) nOp++;
   const nFore = nOp - qn; if (qn < N * 0.25 || nFore < N * 0.012 || nFore > nOp * 0.6) return null;   // 색면이 넓고, 그 위에 표식이 남아야 함
   const fore = mk(w, h), tc = mk(w, h), fd = new ImageData(w, h), td = new ImageData(w, h); let r = 0, g = 0, b = 0;
