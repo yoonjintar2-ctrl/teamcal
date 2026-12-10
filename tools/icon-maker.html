@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>아이콘 메이커</title>
+<style>
+  :root{--ink:#1d1d1f;--sub:#86868b;--line:#e5e5ea;--acc:#0a66ff}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--ink);background:#fafafa;display:flex;justify-content:center;align-items:center}
+  main{display:flex;gap:24px;align-items:stretch;padding:20px;width:100%;max-width:1000px;height:min(100vh,680px)}
+  .col{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+  .left{flex:1}
+  .side{width:300px;flex:none}
+  h1{font-size:18px;font-weight:700;margin:0;text-align:center}
+  button{font:inherit;font-size:14px;border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 14px;cursor:pointer;white-space:nowrap;color:var(--ink)}
+  button:hover{border-color:#bbb}
+  button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button:disabled{opacity:.4;cursor:default}
+  #sf{display:flex;gap:6px}
+  #q{flex:1;min-width:0;font:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:9px;outline:none;background:#fff;color:var(--ink)}
+  #q:focus{border-color:var(--ink)}
+  .seg{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .seg button{padding:4px 11px;font-size:13px;border-radius:7px;display:inline-flex;align-items:center;gap:5px}
+  .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .seg button small{font-size:11px;opacity:.6}
+  #tabs[hidden]{display:none}
+  #res{flex:1;min-height:0;background:#fff;border:1.5px solid var(--line);border-radius:16px;overflow-y:auto;padding:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px}
+  .cell{padding:0;aspect-ratio:1;border-radius:10px;border:1.5px solid transparent;background:#f4f4f6;display:flex;align-items:center;justify-content:center;min-width:0;position:relative}
+  .cell:hover{border-color:var(--ink);background:#fff}
+  .cell.on{border-color:var(--ink);background:#fff;box-shadow:0 0 0 2px rgba(0,0,0,.08)}
+  .cell img{width:52%;height:52%;display:block;pointer-events:none}
+  .grp{display:inline-flex;gap:4px;padding:5px;border-radius:12px;background:#f4f4f6;margin:0 8px 8px 0;vertical-align:top}
+  .grp .cell{width:46px;background:#fff;border-radius:8px}
+  .msg{font-size:13px;color:var(--sub);text-align:center;line-height:1.8;padding:70px 10px 0}
+  .msg b{color:var(--ink);font-weight:600}
+  .sug{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:14px}
+  .sug button{font-size:13px;padding:5px 11px;border-radius:999px}
+  .more{font-size:12px;color:var(--sub);text-align:center;margin:14px 0 2px}
+  #stage{height:200px;border-radius:16px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;
+    background-color:#fff;background-image:linear-gradient(45deg,#f2f2f4 25%,transparent 25%),linear-gradient(-45deg,#f2f2f4 25%,transparent 25%),linear-gradient(45deg,transparent 75%,#f2f2f4 75%),linear-gradient(-45deg,transparent 75%,#f2f2f4 75%);
+    background-size:20px 20px;background-position:0 0,0 10px,10px -10px,-10px 0;overflow:hidden;margin-top:39px}
+  #stage svg{width:120px;height:120px;display:block}
+  #stage .ph{font-size:13px;color:var(--sub);text-align:center;line-height:1.7;background:#fff;padding:8px 14px;border-radius:8px}
+  .actions{display:flex;gap:8px}
+  .actions button{flex:1}
+  .opts{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:11px 10px;align-items:center;font-size:13px}
+  .opts>span{color:var(--sub)}
+  #vars{display:flex;gap:4px;flex-wrap:wrap;min-height:31px;align-items:center}
+  #vars .cell{width:31px;border-radius:7px}
+  #vars .cell svg{width:56%;height:56%;display:block}
+  #vars em{font-style:normal;font-size:12px;color:var(--sub)}
+  .sws{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+  .sws button{width:21px;height:21px;padding:0;border-radius:50%;border:1px solid rgba(128,128,128,.45)}
+  .sws button.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+  .sws label{width:21px;height:21px;border-radius:50%;border:1px dashed #aaa;display:inline-flex;align-items:center;justify-content:center;font-size:13px;color:var(--sub);cursor:pointer;position:relative;overflow:hidden}
+  .sws label.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink);border-style:solid}
+  .sws input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+  .hint{font-size:12px;color:var(--sub);line-height:1.6;margin:0;word-break:keep-all}
+  .hint b{color:var(--ink);font-weight:600}
+  .lic{font-size:11px;color:#a1a1a6;margin:auto 0 0;line-height:1.5}
+  #toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:13px;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;z-index:9}
+  #toast.on{opacity:1}
+  @media (max-width:760px){html,body{height:auto}body{align-items:flex-start}main{flex-direction:column;height:auto}.side{width:100%}#res{min-height:300px;max-height:60vh}#stage{margin-top:0}}
+</style>
+</head>
+<body>
+<main>
+  <div class="col left">
+    <h1>아이콘 메이커</h1>
+    <form id="sf"><input id="q" type="search" placeholder="도형 이름 검색 (예: 집, 화살표, chart)" autocomplete="off" enterkeyhint="search"><button class="pri">검색</button></form>
+    <div class="seg" id="tabs" hidden></div>
+    <div id="res"></div>
+  </div>
+  <div class="col side">
+    <div id="stage"><div class="ph">검색해서 아이콘을 고르면<br>여기에 크게 보여요</div></div>
+    <div class="actions"><button id="copy" class="pri" disabled>복사</button><button id="save" disabled>저장</button></div>
+    <div class="opts">
+      <span>스타일</span><div id="vars"><em>같은 모양의 다른 스타일</em></div>
+      <span>색상</span><div class="sws" id="sws"></div>
+      <span>형식</span><div class="seg"><button data-fmt="svg" title="PPT에서 색을 바꿀 수 있는 벡터 그림">SVG</button><button data-fmt="png" title="투명 배경 그림(색 변경 불가)">PNG</button></div>
+    </div>
+    <p class="hint" id="hint"></p>
+    <p class="lic">오픈소스 아이콘(Apache·MIT 라이선스): Material Symbols · Phosphor · Remix · MingCute · Fluent</p>
+  </div>
+</main>
+<div id="toast"></div>
+<script>
+const $ = s => document.querySelector(s);
+const API = 'https://api.iconify.design';
+const SETS = ['material-symbols', 'material-symbols-light', 'ph', 'ri', 'mingcute', 'fluent'];   // 모두 채움 방식(선이 아닌 면)이라 PPT [그래픽 채우기]로 색이 바뀜
+const STYLES = [['line', '선'], ['fill', '채움'], ['thin', '얇은 선'], ['bold', '굵은 선'], ['duo', '2톤']];
+const COLORS = ['#111111', '#6b7280', '#ffffff', '#0a66ff', '#e5484d', '#16a34a', '#f59e0b'];
+const VIEW = new URLSearchParams(location.search).get('view') === 'b' ? 'shape' : 'tabs';   // 결과 보기: 스타일 탭 / 모양별 묶음
+const st = { color: '#111111', fmt: 'svg', tab: 'all' };
+try { Object.assign(st, JSON.parse(localStorage.getItem('iconmaker') || '{}')); st.tab = 'all'; } catch (e) {}
+const keep = () => { try { localStorage.setItem('iconmaker', JSON.stringify({ color: st.color, fmt: st.fmt })); } catch (e) {} };
+let items = [], cur = null, seq = 0;
+
+/* ---------- 한글 → 영어 검색어 ---------- */
+const DICT = {
+  '집': 'home|house', '홈': 'home|house', '주택': 'house|home', '건물': 'building|buildings', '빌딩': 'building|buildings', '회사': 'office building|building|briefcase', '사무실': 'office|building', '공장': 'factory', '병원': 'hospital', '학교': 'school|graduation', '은행': 'bank', '상점': 'store|storefront|shop', '가게': 'store|storefront|shop', '매장': 'store|storefront', '도시': 'city|buildings', '아파트': 'apartment|building',
+  '사람': 'person|user', '유저': 'user|person', '사용자': 'user|person', '사람들': 'users|people|group', '그룹': 'group|users', '팀': 'team|users|group', '고객': 'customer|user|users', '남자': 'man|male', '여자': 'woman|female', '아기': 'baby', '아이': 'child|baby', '가족': 'family', '얼굴': 'face|smiley', '프로필': 'profile|user circle|account', '계정': 'account|user circle',
+  '화살표': 'arrow', '오른쪽': 'arrow right|right', '왼쪽': 'arrow left|left', '위': 'arrow up|up', '아래': 'arrow down|down', '방향': 'direction|compass|arrow', '되돌리기': 'undo|arrow back', '새로고침': 'refresh|arrow clockwise', '반복': 'repeat|loop', '이동': 'move|arrows', '확대': 'zoom in|expand', '축소': 'zoom out|collapse', '상승': 'trending up|arrow up', '하락': 'trending down|arrow down', '증가': 'trending up|increase', '감소': 'trending down|decrease',
+  '체크': 'check', '확인': 'check|check circle', '완료': 'check circle|done', '닫기': 'close|x', '엑스': 'close|x', '취소': 'cancel|close', '금지': 'prohibit|block|forbid', '경고': 'warning|alert', '주의': 'warning|alert', '위험': 'danger|warning', '오류': 'error|warning', '정보': 'info', '도움말': 'help|question', '질문': 'question|help', '물음표': 'question', '느낌표': 'exclamation|warning', '플러스': 'plus|add', '더하기': 'plus|add', '추가': 'add|plus', '마이너스': 'minus', '빼기': 'minus', '삭제': 'delete|trash', '휴지통': 'trash|delete',
+  '별': 'star', '하트': 'heart', '좋아요': 'thumb up|thumbs up|like', '싫어요': 'thumb down|thumbs down', '엄지': 'thumb up|thumbs up', '박수': 'clapping|hands clapping', '악수': 'handshake', '손': 'hand', '웃음': 'smile|smiley|emoji', '이모지': 'emoji|smiley', '불꽃': 'fire|flame', '불': 'fire|flame', '번개': 'lightning|bolt|flash', '왕관': 'crown', '트로피': 'trophy', '메달': 'medal', '상': 'award|trophy', '선물': 'gift', '깃발': 'flag', '목표': 'target|goal', '타겟': 'target', '과녁': 'target', '로켓': 'rocket', '전구': 'lightbulb|bulb', '아이디어': 'lightbulb|idea', '퍼즐': 'puzzle', '열쇠': 'key', '자물쇠': 'lock', '잠금': 'lock', '보안': 'shield|security|lock', '방패': 'shield',
+  '전화': 'phone|call', '통화': 'call|phone', '휴대폰': 'smartphone|mobile|phone android', '핸드폰': 'smartphone|mobile', '스마트폰': 'smartphone|mobile', '모바일': 'mobile|smartphone', '태블릿': 'tablet', '컴퓨터': 'computer|desktop', '노트북': 'laptop', '모니터': 'monitor|desktop', '키보드': 'keyboard', '마우스': 'mouse', '프린터': 'printer|print', '티비': 'tv|television', 'tv': 'tv|television', '텔레비전': 'tv|television', '화면': 'screen|monitor', '카메라': 'camera', '사진': 'image|photo', '이미지': 'image', '영상': 'video|play', '비디오': 'video', '동영상': 'video|play', '재생': 'play', '정지': 'stop|pause', '일시정지': 'pause', '음악': 'music|music note', '소리': 'volume|speaker|sound', '스피커': 'speaker|volume', '마이크': 'mic|microphone', '헤드폰': 'headphones', '라디오': 'radio', '영화': 'movie|film', '게임': 'game|gamepad', '와이파이': 'wifi', '블루투스': 'bluetooth', '배터리': 'battery', '전원': 'power', '칩': 'chip|cpu', '로봇': 'robot', '인공지능': 'robot|sparkle|brain', 'ai': 'robot|sparkle|brain', '두뇌': 'brain', '뇌': 'brain',
+  '메일': 'mail|envelope', '이메일': 'mail|email|envelope', '편지': 'mail|envelope', '메시지': 'message|chat', '채팅': 'chat|message', '말풍선': 'chat|chat bubble|speech', '댓글': 'comment|chat', '알림': 'notification|bell', '종': 'bell', '공유': 'share', '링크': 'link', '전송': 'send', '보내기': 'send', '다운로드': 'download', '업로드': 'upload', '클라우드': 'cloud', '구름': 'cloud', '인터넷': 'globe|language|internet', '웹': 'globe|web', '지구': 'globe|earth', '세계': 'globe|world', '글로벌': 'globe|world', '언어': 'language|translate', '번역': 'translate', '방송': 'broadcast|live tv', '안테나': 'antenna|broadcast', '신호': 'signal', '확성기': 'megaphone|campaign', '광고': 'megaphone|campaign|ads', '캠페인': 'megaphone|campaign', '홍보': 'megaphone|campaign', '마케팅': 'megaphone|campaign|target', '뉴스': 'news|newspaper', '신문': 'newspaper',
+  '차트': 'chart', '그래프': 'chart|graph', '막대그래프': 'bar chart|chart bar', '막대': 'bar chart|chart bar', '원그래프': 'pie chart|chart pie', '파이': 'pie chart|chart pie', '선그래프': 'line chart|chart line', '통계': 'chart|analytics|statistics', '분석': 'analytics|chart|analysis', '데이터': 'database|data', '데이터베이스': 'database', '표': 'table', '테이블': 'table', '대시보드': 'dashboard', '보고서': 'report|description|file text', '리포트': 'report|file text', '발표': 'presentation', '프레젠테이션': 'presentation', '필터': 'filter|funnel', '깔때기': 'funnel|filter', '퍼널': 'funnel', '정렬': 'sort', '목록': 'list', '리스트': 'list', '격자': 'grid', '그리드': 'grid', '레이어': 'layers|stack', '계층': 'hierarchy|layers|tree', '조직도': 'hierarchy|tree|org', '흐름도': 'flow|flowchart|workflow', '프로세스': 'flow|workflow|process', '연결': 'link|connect|share network', '네트워크': 'network|share network|hub',
+  '돈': 'money|currency|payments', '지폐': 'money|payments', '동전': 'coin|coins', '코인': 'coin|coins', '원화': 'currency krw|won', '원': 'circle|currency krw', '달러': 'dollar|currency dollar', '지갑': 'wallet', '카드': 'credit card|card', '신용카드': 'credit card', '결제': 'payment|credit card|payments', '쿠폰': 'coupon|ticket', '티켓': 'ticket', '영수증': 'receipt', '계산기': 'calculator|calculate', '저금통': 'savings|piggy bank', '저축': 'savings|piggy bank', '투자': 'trending up|chart line up|savings', '매출': 'trending up|chart line up|money', '예산': 'money|wallet|calculator', '가격': 'price|tag', '태그': 'tag', '할인': 'percent|discount|sale', '퍼센트': 'percent', '세일': 'percent|sale|tag', '쇼핑': 'shopping|shopping cart|shopping bag', '장바구니': 'shopping cart|cart', '카트': 'shopping cart|cart', '쇼핑백': 'shopping bag', '가방': 'bag|backpack|briefcase', '서류가방': 'briefcase', '바코드': 'barcode', '큐알': 'qr code', 'qr': 'qr code', '상자': 'box|package', '박스': 'box|package', '택배': 'package|box|local shipping', '배송': 'local shipping|truck|delivery', '트럭': 'truck|local shipping',
+  '시계': 'clock|schedule|watch', '시간': 'clock|schedule|time', '타이머': 'timer', '알람': 'alarm', '모래시계': 'hourglass', '달력': 'calendar', '캘린더': 'calendar', '일정': 'calendar|event|schedule', '날짜': 'calendar|date', '역사': 'history', '기록': 'history|list',
+  '위치': 'location|map pin', '지도': 'map', '핀': 'pin|map pin|location', '장소': 'location|place|map pin', '나침반': 'compass|explore', '길': 'road|route|directions', '경로': 'route|directions|path', '내비게이션': 'navigation', '깃대': 'flag',
+  '검색': 'search|magnifying glass', '돋보기': 'search|magnifying glass', '설정': 'settings|gear', '톱니바퀴': 'settings|gear', '기어': 'gear|settings', '도구': 'tools|wrench|build', '공구': 'tools|wrench|build', '렌치': 'wrench', '망치': 'hammer', '메뉴': 'menu|list', '더보기': 'more|dots', '홈버튼': 'home', '로그인': 'login|sign in', '로그아웃': 'logout|sign out', '눈': 'eye|visibility', '보기': 'eye|visibility', '숨기기': 'eye off|visibility off|eye slash', '편집': 'edit|pencil', '수정': 'edit|pencil', '연필': 'pencil|edit', '펜': 'pen|edit', '붓': 'brush|paint', '페인트': 'paint|palette', '팔레트': 'palette', '색': 'palette|color', '색상': 'palette|color', '가위': 'scissors|cut', '자': 'ruler|straighten', '복사': 'copy', '붙여넣기': 'paste|clipboard', '클립보드': 'clipboard', '저장': 'save|floppy', '인쇄': 'print|printer', '첨부': 'attach|paperclip', '클립': 'paperclip|attach', '북마크': 'bookmark', '책갈피': 'bookmark', '즐겨찾기': 'star|bookmark|favorite',
+  '파일': 'file|draft|document', '문서': 'document|file text|description', '서류': 'document|file text', '폴더': 'folder', '책': 'book|menu book', '노트': 'note|notebook', '메모': 'note|sticky note|notepad', '공책': 'notebook', '계약': 'contract|handshake|signature', '서명': 'signature|draw', '도장': 'stamp|approval', '인증': 'verified|seal check|badge', '뱃지': 'badge', '배지': 'badge', '자격증': 'certificate|license', '수료증': 'certificate', '졸업': 'graduation|school', '교육': 'school|graduation|book', '공부': 'book|school|menu book', '시험': 'quiz|exam|clipboard', '체크리스트': 'checklist|list checks|fact check', '할일': 'checklist|task|list checks', '업무': 'task|briefcase|work',
+  '자동차': 'car|directions car', '차': 'car|directions car', '버스': 'bus|directions bus', '기차': 'train', '지하철': 'subway|train', '비행기': 'airplane|flight', '배': 'ship|boat', '자전거': 'bicycle|bike', '오토바이': 'motorcycle|two wheeler', '택시': 'taxi|local taxi', '주유': 'gas|gas station|local gas station', '주유소': 'gas station|local gas station', '충전': 'charging|ev station|battery charging', '전기차': 'electric car|ev station', '주차': 'parking|local parking', '신호등': 'traffic', '여행': 'travel|luggage|airplane', '캐리어': 'luggage|suitcase', '호텔': 'hotel|bed', '침대': 'bed',
+  '음식': 'restaurant|food|fork knife', '식당': 'restaurant|fork knife', '밥': 'restaurant|rice|bowl', '커피': 'coffee', '컵': 'cup', '술': 'liquor|wine|beer', '맥주': 'beer|sports bar', '와인': 'wine|wine bar', '케이크': 'cake', '피자': 'pizza|local pizza', '햄버거': 'hamburger|lunch dining', '사과': 'apple', '과일': 'apple|nutrition', '물': 'water|drop', '물방울': 'drop|water drop', '요리': 'cooking|chef|skillet', '포크': 'fork knife|restaurant',
+  '날씨': 'weather|sunny|cloud', '해': 'sun|sunny', '태양': 'sun|sunny', '달': 'moon', '비': 'rain|rainy', '우산': 'umbrella', '눈송이': 'snowflake|ac unit', '눈사람': 'snowman', '바람': 'wind|air', '온도': 'thermometer|thermostat', '온도계': 'thermometer', '나무': 'tree|park', '숲': 'forest|tree', '꽃': 'flower|local florist', '잎': 'leaf|eco', '나뭇잎': 'leaf|eco', '식물': 'plant|potted plant', '친환경': 'eco|leaf|recycle', '재활용': 'recycle|recycling', '산': 'mountain|landscape', '바다': 'waves|water', '파도': 'waves', '동물': 'pets|paw', '강아지': 'dog|pets', '개': 'dog|pets', '고양이': 'cat', '발자국': 'paw|footprint', '새': 'bird', '물고기': 'fish',
+  '건강': 'health|heart|favorite', '의료': 'medical|medical services|first aid', '의사': 'stethoscope|doctor', '약': 'pill|medication', '주사': 'syringe|vaccines', '청진기': 'stethoscope', '심장': 'heart|cardiology', '운동': 'fitness|exercise|barbell', '헬스': 'fitness|barbell', '달리기': 'run|directions run', '축구': 'soccer|sports soccer', '야구': 'baseball|sports baseball', '농구': 'basketball|sports basketball', '골프': 'golf', '수영': 'swimming|pool', '요가': 'yoga|self improvement',
+  '원형': 'circle', '동그라미': 'circle', '네모': 'square', '사각형': 'square|rectangle', '직사각형': 'rectangle', '세모': 'triangle', '삼각형': 'triangle', '마름모': 'diamond|rhombus', '다이아몬드': 'diamond', '육각형': 'hexagon', '오각형': 'pentagon', '팔각형': 'octagon', '타원': 'ellipse|oval', '도형': 'shapes|category', '모양': 'shapes|category', '큐브': 'cube', '정육면체': 'cube', '구': 'sphere|globe', '선': 'line|horizontal rule', '점': 'dot|circle', '점선': 'dashed|line dashed', '곡선': 'curve|line curve', '물결': 'waves|wave', '나선': 'spiral', '십자': 'cross|plus', '무한': 'infinity|all inclusive', '반짝': 'sparkle|sparkles|auto awesome', '반짝임': 'sparkle|sparkles|auto awesome', '스파클': 'sparkle|sparkles',
+  '집중': 'target|focus', '성장': 'trending up|plant|chart line up', '혁신': 'lightbulb|rocket|sparkle', '전략': 'strategy|chess|target', '체스': 'chess', '협업': 'handshake|users|group', '파트너': 'handshake', '소통': 'chat|forum|message', '회의': 'groups|meeting|presentation', '미팅': 'groups|meeting', '채용': 'person add|user plus', '리더': 'crown|flag|star', '품질': 'verified|seal check|star', '속도': 'speed|gauge|speedometer', '효율': 'speed|bolt|gauge', '자동화': 'robot|settings|autorenew', '안전': 'shield|security|health and safety', '법': 'gavel|scales|balance', '저울': 'scales|balance', '정부': 'bank|account balance', '투표': 'ballot|how to vote', '문': 'door', '창문': 'window', '의자': 'chair', '책상': 'desk|table', '소파': 'couch|sofa|chair', '전등': 'lamp|light', '옷': 'shirt|apparel|checkroom', '티셔츠': 'shirt|t shirt', '신발': 'sneaker|shoe', '안경': 'glasses|eyeglasses', '모자': 'hat|cap', '반지': 'ring|diamond', '립스틱': 'lipstick|makeup', '화장품': 'makeup|cosmetics|lipstick', '아기용품': 'baby|stroller', '정수기': 'water|drop|water cooler', '청소기': 'vacuum', '세탁기': 'washing machine|laundry', '냉장고': 'refrigerator|kitchen', '에어컨': 'air conditioner|ac unit|mode cool', '공기청정기': 'air purifier|air'
+};
+const EN_SYN = { home: 'house', house: 'home', mail: 'envelope', email: 'mail|envelope', search: 'magnifying glass', settings: 'gear', gear: 'settings', user: 'person', person: 'user', people: 'users|group', money: 'currency|payments', phone: 'call', photo: 'image', picture: 'image', location: 'map pin', pin: 'map pin', trash: 'delete', delete: 'trash', edit: 'pencil', chart: 'graph', graph: 'chart', tv: 'television', like: 'thumb up|thumbs up', idea: 'lightbulb', time: 'clock|schedule', clock: 'schedule', cart: 'shopping cart', close: 'x', warning: 'alert', bulb: 'lightbulb' };
+const hasKo = s => /[ㄱ-ㆎ가-힣]/.test(s);
+async function translate(q) {                                             // 사전에 없는 한글은 번역 서비스로(두 곳 차례로)
+  const clean = t => (t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\b(a|an|the|icon|icons|shape)\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const tries = [
+    async () => { const r = await fetch('https://api.mymemory.translated.net/get?langpair=ko|en&q=' + encodeURIComponent(q)); const j = await r.json(); return j && j.responseData && j.responseData.translatedText; },
+    async () => { const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ko&tl=en&dt=t&q=' + encodeURIComponent(q)); const j = await r.json(); return j && j[0] && j[0].map(x => x[0]).join(''); }
+  ];
+  for (const t of tries) { try { const out = clean(await Promise.race([t(), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 4000))])); if (out && !hasKo(out)) return out; } catch (e) {} }
+  return '';
+}
+async function toEnglish(raw) {                                           // 검색어 → 영어 검색어 목록(많아야 3개)
+  let q = raw.trim().toLowerCase().replace(/\s+/g, ' ').replace(/\s*(아이콘|모양|그림|이미지)$/, '').trim() || raw.trim().toLowerCase();
+  if (!hasKo(q)) { const syn = EN_SYN[q]; return [q].concat(syn ? syn.split('|') : []).slice(0, 3); }
+  const whole = DICT[q] || DICT[q.replace(/ /g, '')]; if (whole) return whole.split('|').slice(0, 3);
+  const parts = q.split(' '); if (parts.length > 1 && parts.every(p => DICT[p] || !hasKo(p))) return [parts.map(p => DICT[p] ? DICT[p].split('|')[0] : p).join(' ')];
+  const t = await translate(q); return t ? [t].concat(EN_SYN[t] ? EN_SYN[t].split('|') : []).slice(0, 3) : [];
+}
+
+/* ---------- 아이콘 이름 → 모양·스타일 ---------- */
+function parse(id) {
+  const [prefix, name] = id.split(':'); let base = name, style = 'line', sub = '', m;
+  if (prefix === 'ph') { if ((m = name.match(/^(.*)-(thin|light|bold|fill|duotone)$/))) { base = m[1]; style = { thin: 'thin', light: 'thin', bold: 'bold', fill: 'fill', duotone: 'duo' }[m[2]]; sub = m[2]; } }
+  else if (prefix === 'material-symbols' || prefix === 'material-symbols-light') {
+    m = name.match(/^(.*?)(-outline)?(-rounded|-sharp)?$/); base = m[1]; sub = (m[3] || '').slice(1);
+    if (prefix === 'material-symbols-light') { if (!m[2]) return null; style = 'thin'; } else style = m[2] ? 'line' : 'fill'; }
+  else if (prefix === 'ri' || prefix === 'mingcute') { if ((m = name.match(/^(.*)-(line|fill)$/))) { base = m[1]; style = m[2]; } }
+  else if (prefix === 'fluent') { if (!(m = name.match(/^(.*)-(\d+)-(regular|filled)$/))) return null; base = m[1]; style = m[3] === 'filled' ? 'fill' : 'line'; sub = m[2]; }
+  else return null;
+  return { id, prefix, name, base, style, sub, key: prefix.replace('-light', '') + ':' + base };
+}
+function variants(it) {                                                    // 같은 모양의 다른 스타일 후보 이름
+  const b = it.base;
+  if (it.prefix === 'ph') return { ph: ['-thin', '-light', '', '-bold', '-fill', '-duotone'].map(s => b + s) };
+  if (it.prefix.startsWith('material-symbols')) return { 'material-symbols-light': ['-outline', '-outline-rounded', '-outline-sharp'].map(s => b + s), 'material-symbols': ['-outline', '-outline-rounded', '-outline-sharp', '', '-rounded', '-sharp'].map(s => b + s) };
+  if (it.prefix === 'fluent') return { fluent: ['regular', 'filled'].map(s => b + '-' + (it.sub || 24) + '-' + s) };
+  return { [it.prefix]: ['-line', '-fill'].map(s => b + s) };
+}
+
+/* ---------- 검색 ---------- */
+const src = it => API + '/' + it.prefix + '/' + it.name + '.svg?color=%232b2b2f';
+const cellHtml = it => '<button class="cell" data-id="' + it.id + '" title="' + it.name + '"><img loading="lazy" alt="" src="' + src(it) + '"></button>';
+function home() {
+  $('#tabs').hidden = true;
+  const sug = ['화살표', '체크', '사람', '집', '전화', '메일', '차트', '돈', '시계', '달력', '위치', '검색', '설정', '별', '하트', '전구', '로켓', '쇼핑', '자동차', '스마트폰', 'TV', '확성기'];
+  $('#res').innerHTML = '<div class="msg">찾는 도형을 <b>한글</b>이나 <b>영어</b>로 검색해 보세요<div class="sug">' + sug.map(s => '<button type="button" data-sug="' + s + '">' + s + '</button>').join('') + '</div></div>';
+}
+function show() {
+  const n = k => items.filter(i => i.style === k).length;
+  $('#tabs').hidden = VIEW === 'shape' || !items.length;
+  $('#tabs').innerHTML = '<button data-tab="all"' + (st.tab === 'all' ? ' class="on"' : '') + '>전체 <small>' + items.length + '</small></button>' +
+    STYLES.filter(([k]) => n(k)).map(([k, l]) => '<button data-tab="' + k + '"' + (st.tab === k ? ' class="on"' : '') + '>' + l + ' <small>' + n(k) + '</small></button>').join('');
+  if (VIEW === 'shape') {                                                  // 모양별 묶음: 같은 모양의 스타일을 한 덩어리로
+    const order = ['thin', 'line', 'bold', 'fill', 'duo'], groups = new Map();
+    items.forEach(i => { if (!groups.has(i.key)) groups.set(i.key, []); groups.get(i.key).push(i); });
+    $('#res').innerHTML = [...groups.values()].map(g => '<span class="grp">' + g.sort((a, b) => order.indexOf(a.style) - order.indexOf(b.style)).map(cellHtml).join('') + '</span>').join('');
+  } else {
+    const list = st.tab === 'all' ? items : items.filter(i => i.style === st.tab);
+    $('#res').innerHTML = '<div class="grid">' + list.map(cellHtml).join('') + '</div>';
+  }
+  if (cur) { const c = $('#res .cell[data-id="' + cur.id + '"]'); if (c) c.classList.add('on'); }
+  $('#res').scrollTop = 0;
+}
+async function search(raw) {
+  raw = (raw || '').trim(); if (!raw) { home(); return; }
+  const my = ++seq; $('#tabs').hidden = true; $('#res').innerHTML = '<div class="msg">찾는 중…</div>';
+  const terms = await toEnglish(raw); if (my !== seq) return;
+  if (!terms.length) { $('#res').innerHTML = '<div class="msg"><b>' + raw.replace(/</g, '&lt;') + '</b>에 맞는 영어 낱말을 찾지 못했어요<br>영어로 검색해 보세요 (예: home, arrow, chart)</div>'; return; }
+  const lists = await Promise.all(terms.map(t => fetch(API + '/search?limit=400&prefixes=' + SETS.join(',') + '&query=' + encodeURIComponent(t)).then(r => r.json()).then(j => j.icons || []).catch(() => null)));
+  if (my !== seq) return;
+  if (lists.every(l => l === null)) { $('#res').innerHTML = '<div class="msg">아이콘 서버에 연결하지 못했어요<br>잠시 뒤 다시 검색해 주세요</div>'; return; }
+  const seen = new Set(), out = [], fl = new Map();
+  const max = Math.max(...lists.map(l => l ? l.length : 0));
+  for (let i = 0; i < max; i++) for (const l of lists) {                    // 검색어별 결과를 번갈아 섞음(앞쪽일수록 잘 맞는 결과)
+    const id = l && l[i]; if (!id || seen.has(id)) continue; seen.add(id);
+    const it = parse(id); if (!it) continue;
+    if (it.prefix === 'fluent') { const k = it.key + '|' + it.style, old = fl.get(k), rank = s => s === '24' ? 0 : s === '20' ? 1 : s === '28' ? 2 : 3;   // 크기만 다른 같은 그림은 하나만(24 우선)
+      if (old) { if (rank(it.sub) < rank(old.sub)) Object.assign(old, it); continue; } fl.set(k, it); }
+    out.push(it);
+  }
+  items = out; st.tab = 'all';
+  if (!items.length) { $('#tabs').hidden = true; $('#res').innerHTML = '<div class="msg"><b>' + terms[0] + '</b> 검색 결과가 없어요<br>다른 낱말로 검색해 보세요</div>'; return; }
+  show();
+}
+
+/* ---------- 고른 아이콘 ---------- */
+const cache = {};                                                          // prefix → { name: { body, w, h } }
+async function load(prefix, names) {
+  const c = cache[prefix] || (cache[prefix] = {}), need = names.filter(n => !(n in c)); if (!need.length) return c;
+  const chunks = []; let cur = [];
+  for (const n of need) { if (cur.join(',').length + n.length > 380) { chunks.push(cur); cur = []; } cur.push(n); } if (cur.length) chunks.push(cur);
+  await Promise.all(chunks.map(async ch => { try { const j = await (await fetch(API + '/' + prefix + '.json?icons=' + ch.join(','))).json();
+    ch.forEach(n => { const ic = j.icons && j.icons[n]; c[n] = ic ? { body: ic.body, w: ic.width || j.width || 16, h: ic.height || j.height || 16 } : null; }); } catch (e) {} }));
+  return c;
+}
+const svgOf = (d, color, size) => '<svg xmlns="http://www.w3.org/2000/svg" width="' + size + '" height="' + Math.round(size * d.h / d.w) + '" viewBox="0 0 ' + d.w + ' ' + d.h + '">' + d.body.replace(/currentColor/g, color) + '</svg>';
+function paint() {
+  if (!cur || !cur.d) return;
+  $('#stage').innerHTML = svgOf(cur.d, st.color, 120);
+  $('#copy').disabled = $('#save').disabled = false;
+  document.querySelectorAll('#res .cell').forEach(c => c.classList.toggle('on', c.dataset.id === cur.id));
+  document.querySelectorAll('#vars .cell').forEach(c => c.classList.toggle('on', c.dataset.id === cur.id));
+}
+async function pick(id, auto) {
+  const it = parse(id); if (!it) return; const my = ++pick.seq;
+  const d0 = (await load(it.prefix, [it.name]))[it.name]; if (my !== pick.seq) return;
+  if (!d0) { toast('이 아이콘을 불러오지 못했어요'); return; }
+  cur = Object.assign(it, { d: d0 }); paint(); if (auto) copy(true);
+  const want = variants(it), found = [];                                   // 같은 모양의 다른 스타일
+  await Promise.all(Object.keys(want).map(p => load(p, want[p]))); if (my !== pick.seq) return;
+  Object.keys(want).forEach(p => want[p].forEach(n => { const d = cache[p][n], v = parse(p + ':' + n); if (d && v) found.push(Object.assign(v, { d })); }));
+  const lab = v => (STYLES.find(s => s[0] === v.style) || [])[1] + (v.sub === 'rounded' ? ' · 둥근' : v.sub === 'sharp' ? ' · 각진' : v.sub === 'thin' ? ' · 가장 얇게' : '');
+  $('#vars').innerHTML = found.length > 1 ? found.map(v => '<button class="cell" data-id="' + v.id + '" title="' + lab(v) + '">' + svgOf(v.d, '#2b2b2f', 24) + '</button>').join('') : '<em>이 모양은 한 가지 스타일만 있어요</em>';
+  paint();
+}
+pick.seq = 0;
+
+/* ---------- 복사 · 저장 ---------- */
+const pngBlob = (svg, size) => new Promise((ok, no) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = size; c.height = Math.round(size * im.height / im.width); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); c.toBlob(b => b ? ok(b) : no(new Error('png'))); }; im.onerror = no; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+async function copy(auto) {
+  if (!cur || !cur.d) return;
+  try {
+    if (st.fmt === 'svg') {
+      if (!(window.ClipboardItem && ClipboardItem.supports && ClipboardItem.supports('image/svg+xml'))) { toast('이 브라우저는 SVG 복사가 안 돼요 · [저장]한 파일을 PPT에 끌어다 놓으세요'); return; }
+      await navigator.clipboard.write([new ClipboardItem({ 'image/svg+xml': new Blob([svgOf(cur.d, st.color, 128)], { type: 'image/svg+xml' }) })]);
+      toast('복사됨 · PPT에서 Ctrl+V (색은 [그래픽 채우기]로 변경)');
+    } else {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob(svgOf(cur.d, st.color, 512), 512) })]);
+      toast('PNG로 복사됨 · Ctrl+V');
+    }
+  } catch (e) { toast(auto ? '자동 복사가 막혔어요 · [복사]를 눌러 주세요' : '복사하지 못했어요 · [저장]을 사용해 주세요'); }
+}
+async function save() {
+  if (!cur || !cur.d) return;
+  const blob = st.fmt === 'svg' ? new Blob([svgOf(cur.d, st.color, 128)], { type: 'image/svg+xml' }) : await pngBlob(svgOf(cur.d, st.color, 512), 512);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = cur.name + '.' + st.fmt; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast(st.fmt === 'svg' ? '저장됨 · 파일을 PPT에 끌어다 놓으세요' : '저장됨');
+}
+let tt; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2600); }
+
+/* ---------- 화면 ---------- */
+function syncUI() {
+  $('#sws').innerHTML = COLORS.map(c => '<button type="button" data-c="' + c + '" style="background:' + c + '"' + (st.color === c ? ' class="on"' : '') + ' title="' + c + '"></button>').join('') +
+    '<label title="다른 색"' + (COLORS.includes(st.color) ? '' : ' class="on" style="background:' + st.color + '"') + '>' + (COLORS.includes(st.color) ? '+' : '') + '<input type="color" id="cc" value="' + st.color + '"></label>';
+  document.querySelectorAll('[data-fmt]').forEach(b => b.classList.toggle('on', b.dataset.fmt === st.fmt));
+  $('#hint').innerHTML = st.fmt === 'svg' ? 'PPT에 붙여넣은 뒤 <b>그래픽 형식 → 그래픽 채우기</b>로 색을 바꿀 수 있어요' : 'PNG는 투명 배경 그림이라 PPT에서 색을 바꿀 수 없어요';
+}
+$('#sf').onsubmit = e => { e.preventDefault(); search($('#q').value); };
+$('#q').addEventListener('search', () => { if (!$('#q').value) home(); });
+$('#res').onclick = e => { const s = e.target.closest('[data-sug]'); if (s) { $('#q').value = s.dataset.sug; search(s.dataset.sug); return; } const c = e.target.closest('.cell'); if (c) pick(c.dataset.id, true); };
+$('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { st.tab = b.dataset.tab; show(); } };
+$('#vars').onclick = e => { const c = e.target.closest('.cell'); if (c) pick(c.dataset.id, true); };
+$('#sws').onclick = e => { const b = e.target.closest('[data-c]'); if (b) { st.color = b.dataset.c; keep(); syncUI(); paint(); } };
+$('#sws').addEventListener('input', e => { if (e.target.id === 'cc') { st.color = e.target.value; keep(); paint(); } });
+$('#sws').addEventListener('change', e => { if (e.target.id === 'cc') syncUI(); });
+document.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; keep(); syncUI(); });
+$('#copy').onclick = () => copy(false);
+$('#save').onclick = save;
+syncUI(); home(); $('#q').focus();
+</script>
+</body>
+</html>
