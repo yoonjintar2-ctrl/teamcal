@@ -97,6 +97,12 @@
   #toast.show{opacity:1;transform:translateX(-50%)}
   #clip{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:var(--acc);color:#fff;border:0;font-size:13.5px;font-weight:600;padding:10px 18px;border-radius:999px;box-shadow:0 6px 18px rgba(10,102,255,.3);z-index:5;animation:pop .25s}
   #clip[hidden]{display:none}
+  #load{position:absolute;inset:0;z-index:6;border-radius:16px;background:rgba(255,255,255,.62);display:flex;align-items:center;justify-content:center;animation:loadin .16s .12s both}
+  #load[hidden]{display:none}
+  #load>div{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:9px 16px 9px 12px;font-size:13px;font-weight:600;color:#1c1c1e;box-shadow:0 6px 20px rgba(0,0,0,.1)}
+  #load i{width:18px;height:18px;border-radius:50%;border:2.5px solid #dcdce1;border-top-color:#1c1c1e;animation:spin .7s linear infinite;will-change:transform}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes loadin{from{opacity:0}}
   @keyframes pop{from{opacity:0;transform:translateX(-50%) translateY(-8px)}}
   /* ── 외부 공유 링크 복사 · 관리 주체 표시 ── */
   .shbtn{position:fixed;top:12px;right:14px;z-index:20;display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;font-weight:500;line-height:1;color:#1d1d1f;background:rgba(255,255,255,.94);border:1px solid #e5e5ea;border-radius:999px;padding:7px 12px 7px 10px;cursor:pointer;white-space:nowrap}
@@ -121,6 +127,7 @@
    <div id="stage"><div id="ph">로고 이미지를 끌어놓거나<br>붙여넣기를 사용해 보세요</div></div>
    <div id="res" hidden></div>
    <button id="back" hidden>‹ 검색 결과</button>
+   <div id="load" hidden><div><i></i><span>만드는 중…</span></div></div>
   </div>
   <div class="actions">
     <button id="copy" class="pri" disabled>복사</button>
@@ -1062,10 +1069,25 @@ document.querySelectorAll('[data-tex]').forEach(b => b.insertAdjacentHTML('after
 let items = [], cur = null, outC = null;
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('show'), 1800); }
 
+/* 로딩 표시: 로고를 가져와 분석하거나 유리·젤리처럼 계산이 오래 걸리는 질감을 그릴 때, 표시가 먼저 화면에 나온 다음 작업을 시작함 */
+let loadN = 0;
+function loading(d, text) { loadN = Math.max(0, loadN + d); const e = $('#load'); if (text) e.querySelector('span').textContent = text; e.hidden = !loadN; }
+function afterPaint(fn) { let done = false; const run = () => { if (done) return; done = true; fn(); }; requestAnimationFrame(() => setTimeout(run, 0)); setTimeout(run, 150); }   // 화면이 한 번 그려진 뒤 실행(탭이 가려져 있어도 멈추지 않게)
+let drawQ = null, uidN = 0;
+const drawSig = () => [cur.uid, st.tex, st.d3, st.radius, st.bg, st.shadow, !!(cur.full && sizeOf(cur) >= 1)].join('|');
+const slowDraw = () => (st.tex === 'glass' || st.tex === 'jelly' || st.tex === 'cushion') && drawSig() !== draw.sig;   // 유리·젤리는 모양이 같으면 다시 계산하지 않아 빠름(로고 크기·위치만 바꿀 때)
+const copyNow = () => { if (drawQ) drawQ.copy = true; else copyOut(true); };                                  // 그리기가 밀려 있으면 그린 다음 복사
 function update(copy) {
   syncUI(); saveSt();
   if (!cur) return;
+  if (drawQ) { drawQ.copy = drawQ.copy || copy; return; }
+  if (!slowDraw()) return draw(copy);
+  loading(1, '만드는 중…'); drawQ = { copy };
+  afterPaint(() => { const c = drawQ.copy; drawQ = null; try { draw(c); } finally { loading(-1); } });
+}
+function draw(copy) {
   outC = st.d3 ? make3d(cur, V3[st.d3]) : st.tex === 'cushion' ? flatWrap(cushionFace(cur, CUSHION, 512), 'rgba(0,0,0,0.32)', 0.08, 0.045) : st.tex === 'glass' ? glass3d(cur, null) : st.tex === 'jelly' ? glass3d(cur, null, JELLY) : st.tex === 'illust' ? illust(cur, null) : render(cur);
+  draw.sig = drawSig();
   $('#stage').replaceChildren(outC); $('#stage').classList.add('has');
   $('#copy').disabled = $('#save').disabled = false;
   const t = cur.thumb, tx = t.getContext('2d'), tk = Math.min(t.width / outC.width, t.height / outC.height), tw = outC.width * tk, th2 = outC.height * tk;
@@ -1094,7 +1116,7 @@ function addImage(img, name, isSvg) {
   try { an = analyze(img, isSvg); } catch (e) { toast('이 이미지는 못 읽어요 · 저장 후 끌어다 놓아주세요'); return; }
   hideRes(); snap();
   const th = mk(104, 104); th.onclick = () => { if (cur !== it) { snap(); cur = it; update(true); } };
-  const it = Object.assign(an, { name: (name || 'logo').replace(/\.[^.]+$/, ''), thumb: th });
+  const it = Object.assign(an, { name: (name || 'logo').replace(/\.[^.]+$/, ''), thumb: th, uid: ++uidN });
   items.unshift(it); if (items.length > 24) items.pop().thumb.remove();
   $('#hist').prepend(th);
   cur = it; update(true);
@@ -1102,14 +1124,16 @@ function addImage(img, name, isSvg) {
 
 function loadFile(f) {
   const u = URL.createObjectURL(f), img = new Image();
-  img.onload = () => { addImage(img, f.name, /svg/.test(f.type)); URL.revokeObjectURL(u); };
-  img.onerror = () => toast('이미지를 열 수 없어요');
+  loading(1, '로고 분석 중…');
+  img.onload = () => afterPaint(() => { try { addImage(img, f.name, /svg/.test(f.type)); } finally { loading(-1); URL.revokeObjectURL(u); } });
+  img.onerror = () => { loading(-1); toast('이미지를 열 수 없어요'); };
   img.src = u;
 }
 function loadURL(u) {
   const img = new Image(); img.crossOrigin = 'anonymous';
-  img.onload = () => addImage(img, 'logo', /\.svg(\?|$)/i.test(u));
-  img.onerror = () => toast('이 이미지는 못 가져와요 · 복사해서 붙여넣어 주세요');
+  loading(1, '로고 가져오는 중…');
+  img.onload = () => { loading(0, '로고 분석 중…'); afterPaint(() => { try { addImage(img, 'logo', /\.svg(\?|$)/i.test(u)); } finally { loading(-1); } }); };
+  img.onerror = () => { loading(-1); toast('이 이미지는 못 가져와요 · 복사해서 붙여넣어 주세요'); };
   img.src = u;
 }
 function handle(files, dt) {
@@ -1204,11 +1228,11 @@ function search(q) {
     run('app', srcOfficialApps(o)); run('lg', srcLogos(q, o)); for (const h of o.hosts) run('off', srcSite(h)); run('off', srcAccounts(o)); run('off', srcSymbols(o)); done(); });
 }
 async function pick(r, b) {                                           // 고르면 바로 박스로 만들어 복사
-  if (b.classList.contains('busy')) return; b.classList.add('busy');
+  if (b.classList.contains('busy')) return; b.classList.add('busy'); loading(1, '로고 가져오는 중…');
   try { const bl = await fetch(r.full).then(x => { if (!x.ok) throw 0; return x.blob(); }), type = /^image\//.test(bl.type) ? bl.type : 'image/png';
     handle([new File([bl], r.name.replace(/[\\/:*?"<>|.]/g, ' ').trim().slice(0, 40) + (/svg/.test(type) ? '.svg' : '.png'), { type })]); }
   catch (e) { toast('이 이미지는 못 가져왔어요 · 다른 걸 골라 주세요'); }
-  b.classList.remove('busy');
+  b.classList.remove('busy'); loading(-1);
 }
 $('#sf').onsubmit = e => { e.preventDefault(); search($('#q').value); };
 $('#back').onclick = showRes;
@@ -1262,7 +1286,7 @@ function faceMove(dx, dy) {                                                // �
   return [(dx * b[1] - dy * b[0]) / det, (dy * a[0] - dx * a[1]) / det];
 }
 function nudge(ux, uy) { if (!cur || !cur.logo) return; cur.ox = clampOff((cur.ox || 0) + ux); cur.oy = clampOff((cur.oy || 0) + uy); live(); }
-document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { if (!cur) return; snap(); const [x, y] = b.dataset.mv.split(',').map(Number); nudge(x * 0.02, y * 0.02); flush(); copyOut(true); });
+document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { if (!cur) return; snap(); const [x, y] = b.dataset.mv.split(',').map(Number); nudge(x * 0.02, y * 0.02); flush(); copyNow(); });
 $('#center').onclick = () => { if (!cur || (!cur.ox && !cur.oy)) return; snap(); cur.ox = cur.oy = 0; update(true); };
 { let drag = null;
   $('#stage').addEventListener('pointerdown', e => { if (!cur || !cur.logo || !outC || e.button || e.pointerType === 'touch' || e.target.closest('#res,#back')) return;
@@ -1271,7 +1295,7 @@ $('#center').onclick = () => { if (!cur || (!cur.ox && !cur.oy)) return; snap();
   window.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.on) { if (Math.hypot(dx, dy) < 4) return; drag.on = true; snap(); }
     const [ux, uy] = faceMove(dx / drag.unit, dy / drag.unit); cur.ox = clampOff(drag.ox + ux); cur.oy = clampOff(drag.oy + uy); live(); });
-  window.addEventListener('pointerup', () => { if (!drag) return; const on = drag.on; drag = null; if (on) { moved = true; setTimeout(() => { moved = false; }, 300); flush(); copyOut(true); } });
+  window.addEventListener('pointerup', () => { if (!drag) return; const on = drag.on; drag = null; if (on) { moved = true; setTimeout(() => { moved = false; }, 300); flush(); copyNow(); } });
 }
 document.addEventListener('keydown', e => { if (!cur || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!d) return;
@@ -1300,7 +1324,7 @@ $('#paste').onclick = async () => {
 let dragSnap = false;
 $('#scale').oninput = e => { if (!cur) return; if (!dragSnap) { snap(); dragSnap = true; } cur.sc = +e.target.value; live(); };
 $('#radius').oninput = e => { if (!dragSnap) { snap(); dragSnap = true; } st.radius = +e.target.value; live(); };
-for (const id of ['scale', 'radius']) $('#' + id).onchange = () => { dragSnap = false; flush(); if (cur) copyOut(true); };
+for (const id of ['scale', 'radius']) $('#' + id).onchange = () => { dragSnap = false; flush(); if (cur) copyNow(); };
 
 
 
