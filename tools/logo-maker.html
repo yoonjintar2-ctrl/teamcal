@@ -406,9 +406,9 @@ function splitTones(od, w, h, mode, bgc, pic) {
         for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; const m = yy * w + xx; if (lab[m] || tone[m] || !op(m)) continue; lab[m] = id; stk[n++] = m; } }
       comps.push(c); }
     let big = comps.filter(c => c && c.a >= N * 0.0025); if (!big.length && comps.length > 1) big = [comps.slice(1).reduce((a, c) => c.a > a.a ? c : a)];
-    if (big.length) { const X0 = Math.min(...big.map(c => c.x0)) - w * 0.08, X1 = Math.max(...big.map(c => c.x1)) + w * 0.08, Y0 = Math.min(...big.map(c => c.y0)) - h * 0.2, Y1 = Math.max(...big.map(c => c.y1)) + h * 0.2, drop = new Uint8Array(comps.length);
+    if (big.length) { const X0 = Math.min(...big.map(c => c.x0)) - w * 0.08, X1 = Math.max(...big.map(c => c.x1)) + w * 0.08, Y0 = Math.min(...big.map(c => c.y0)) - h * 0.1, Y1 = Math.max(...big.map(c => c.y1)) + h * 0.14, drop = new Uint8Array(comps.length);
       for (let k = 1; k < comps.length; k++) { const c = comps[k]; if (c.a >= N * 0.0025) continue; const cw = c.x1 - c.x0 + 1, ch = c.y1 - c.y0 + 1;
-        if (c.a < N * 0.00004 || (c.a < cw * ch * 0.14 && Math.max(cw, ch) > w * 0.06) || c.x0 < X0 || c.x1 > X1 || c.y0 < Y0 || c.y1 > Y1) drop[k] = 1; }
+        if (c.a < N * 0.00012 || (c.a < cw * ch * 0.14 && Math.max(cw, ch) > w * 0.06) || c.x0 < X0 || c.x1 > X1 || c.y0 < Y0 || c.y1 > Y1) drop[k] = 1; }
       for (let q = 0; q < N; q++) if (drop[lab[q]]) { tone[q] = 1; qn++; } } }
   let nOp = 0; for (let q = 0; q < N; q++) if (od[q * 4 + 3] >= 128) nOp++;
   const nFore = nOp - qn; if (qn < N * 0.25 || nFore < N * 0.012 || nFore > nOp * 0.6) return null;   // 색면이 넓고, 그 위에 표식이 남아야 함
