@@ -401,11 +401,10 @@ function splitTones(od, w, h, mode, bgc, pic) {
     for (const q of add) tone[q] = 1; qn += add.length; }
   const dl = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2]);
   { // 표식 안에 갇힌 바탕(글자 속 빈 곳 등): 둘레 색면과 색이 같은 면은 표식이 아니라 색면 → 유리에서 함께 비침
-    const G = 40, acc = new Float64Array(G * G * 4), cell = q => Math.min(G - 1, ((q / w | 0) * G / h) | 0) * G + Math.min(G - 1, ((q % w) * G / w) | 0);
+    const G = 48, acc = new Float64Array(G * G * 4), need = N / (G * G) * 0.2, cell = q => Math.min(G - 1, ((q / w | 0) * G / h) | 0) * G + Math.min(G - 1, ((q % w) * G / w) | 0);
     for (let q = 0; q < N; q++) if (tone[q]) { const c = cell(q) * 4, i = q * 4; acc[c] += od[i]; acc[c + 1] += od[i + 1]; acc[c + 2] += od[i + 2]; acc[c + 3]++; }
     let has = new Uint8Array(G * G); const col = new Float32Array(G * G * 3);
-    for (let c = 0; c < G * G; c++) if (acc[c * 4 + 3] >= 4) { has[c] = 1; for (let k = 0; k < 3; k++) col[c * 3 + k] = acc[c * 4 + k] / acc[c * 4 + 3]; }
-    const own = has.slice();
+    for (let c = 0; c < G * G; c++) if (acc[c * 4 + 3] >= need) { has[c] = 1; for (let k = 0; k < 3; k++) col[c * 3 + k] = acc[c * 4 + k] / acc[c * 4 + 3]; }
     for (let t = 0; t < G * 2; t++) { const h2 = has.slice(); let ch = 0;                                   // 색면이 없는 칸은 이웃 칸 색으로 메움
       for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) { const c = y * G + x; if (has[c]) continue; let n = 0, r = 0, g = 0, b = 0;
         for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const xx = x + i, yy = y + j; if (xx < 0 || yy < 0 || xx >= G || yy >= G || !has[yy * G + xx]) continue; const m = (yy * G + xx) * 3; r += col[m]; g += col[m + 1]; b += col[m + 2]; n++; }
@@ -416,9 +415,7 @@ function splitTones(od, w, h, mode, bgc, pic) {
       while (hd < n) { const q = reg[hd++], x = q % w, c = q * 4, f = cell(q) * 3; r += od[c]; g += od[c + 1]; b += od[c + 2]; fr += col[f]; fg += col[f + 1]; fb += col[f + 2]; sx += x; sy += (q / w) | 0;
         for (const m of [x > 0 ? q - 1 : -1, x < w - 1 ? q + 1 : -1, q - w, q + w]) { if (m < 0 || m >= N || lab[m] || tone[m] || !op(m)) continue; const k = m * 4;
           if (Math.abs(od[k] - od[c]) + Math.abs(od[k + 1] - od[c + 1]) + Math.abs(od[k + 2] - od[c + 2]) <= 22) { lab[m] = 1; reg[n++] = m; } } }
-      const mc = [r / n, g / n, b / n]; let like = dl(mc, [fr / n, fg / n, fb / n]) <= 70;
-      if (!like) { const cx = Math.min(G - 1, (sx / n * G / w) | 0), cy = Math.min(G - 1, (sy / n * G / h) | 0);              // 가까운 색면 어디와든 색이 같으면 바탕
-        for (let j = -3; j <= 3 && !like; j++) for (let i = -3; i <= 3; i++) { const xx = cx + i, yy = cy + j; if (xx < 0 || yy < 0 || xx >= G || yy >= G || !own[yy * G + xx]) continue; const m = (yy * G + xx) * 3; if (dl(mc, [col[m], col[m + 1], col[m + 2]]) <= 45) { like = true; break; } } }
+      const like = n >= N * 0.0002 && dl([r / n, g / n, b / n], [fr / n, fg / n, fb / n]) <= 40;   // 그 자리 둘레 색면과 색이 거의 같은 면만(글자의 어두운 음영·가는 테는 그대로 둠)
       if (like) { for (let i = 0; i < n; i++) tone[reg[i]] = 1; qn += n; } } }
   let gone = null;
   if (pic) { // 그림 바탕: 표식에서 떨어져 남은 티끌·가는 선·색이 다른 조각(번개 같은 그림 속 무늬)은 표식이 아니라 그림의 무늬 → 지우고 둘레 색으로 메움(유리가 지저분해지지 않게)
