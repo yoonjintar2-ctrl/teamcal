@@ -904,9 +904,9 @@ function buildFace(it, fill, F, o) {
 }
 
 /* ---------- 일러스트 톤 ----------
-   명암·광택 없이 납작한 색면과 굵은 먹선으로 그린 블록. 옆면 한쪽은 먹색, 한쪽은 형광 그러데이션(스티커·아이콘 일러스트 느낌) */
-const ILLUST = { mode: 3, line: 0.021, thick: 1.45, ink: '#15151b',
-  pals: [['#ff5fa8', '#d946ef', '#6d3df5'], ['#22d3ee', '#3b82f6', '#7c3aed'], ['#ffb224', '#ff4f8b', '#8b5cf6']] };   // 분홍→보라 · 하늘→남보라 · 주황→분홍→보라
+   명암·광택 없이 납작한 색면과 굵은 먹선으로 그린 블록. 옆면은 가장 넓게 보이는 한 면에 로고(또는 로고 바탕)에서 딴 색, 나머지 면은 먹색 */
+const ILLUST = { line: 0.021, thick: 1.45, ink: '#15151b',
+  pals: [['#ff5fa8', '#d946ef', '#6d3df5'], ['#22d3ee', '#3b82f6', '#7c3aed'], ['#ffb224', '#ff4f8b', '#8b5cf6']] };   // 색이 없는 로고(흑백)일 때만 쓰는 띠 색: 분홍→보라 · 하늘→남보라 · 주황→분홍→보라
 function illust(it, o) {
   const G = ILLUST, flat = !o, F = 1024, SS = 2, K = (flat ? 512 : 384) * SS, W = Math.round(K * (flat ? 1.5 : 2)), CX = W / 2, CY = W * (flat ? 0.47 : 0.46), T = flat ? 0.16 : Math.max(o.T * G.thick, 0.2);
   const rot = p => { let [X, Y, Z] = p, c, s; if (flat) return p;
@@ -928,37 +928,37 @@ function illust(it, o) {
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, [au, av] = outl[i], [bu, bv] = outl[j], nx = bv - av, ny = -(bu - au);
     const vis = flat ? nx * 0.62 + ny * 0.78 > 0.02 * Math.hypot(nx, ny) : rot([nx, ny, 0])[2] > -0.02 * Math.hypot(nx, ny);
     if (vis) side[i] = Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 'R' : 'L') : (ny > 0 ? 'B' : 'T'); }
-  // 형광 띠 색: 1 = 앞면 색과 겹치지 않는 형광 조합, 2 = 로고의 대표색, 3 = 먹색만
-  const fc = rgbOf(fill), mx = Math.max(...fc), mn = Math.min(...fc), sat = mx ? (mx - mn) / mx : 0;
-  let hue = 0; if (mx > mn) { const [r, g, b] = fc; hue = mx === r ? ((g - b) / (mx - mn) + 6) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; hue *= 60; }
-  let pal = sat < 0.25 ? G.pals[[...it.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3] : (hue < 75 || hue > 285) ? G.pals[1] : hue < 200 ? G.pals[0] : G.pals[2];
-  if (G.mode === 2) { // 로고에서 가장 선명한 색을 띠 색으로(없으면 형광)
-    const d = fx.getImageData(0, 0, F, F).data, bins = new Float64Array(24 * 4);
+  // 옆면 색: 로고에서 가장 선명한 색(앞면 바탕과 다른 색이 있으면 그 색, 없으면 바탕색)을 밝은 쪽→짙은 쪽으로. 색이 없는 흑백 로고는 형광 띠
+  let pal = G.pals[[...it.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3];
+  { const d = fx.getImageData(0, 0, F, F).data, bins = new Float64Array(24 * 4), hueOf = (r, g, b, M, m) => (M === r ? ((g - b) / (M - m) + 6) % 6 : M === g ? (b - r) / (M - m) + 2 : (r - g) / (M - m) + 4) * 4; let tot = 0;
     for (let i = 0; i < d.length; i += 4 * 7) { const r = d[i], g = d[i + 1], b = d[i + 2], M = Math.max(r, g, b), m = Math.min(r, g, b); if (d[i + 3] < 250 || M < 60 || M - m < 60) continue;
-      let h = M === r ? ((g - b) / (M - m) + 6) % 6 : M === g ? (b - r) / (M - m) + 2 : (r - g) / (M - m) + 4; const k = Math.min(23, Math.floor(h * 4)) * 4, wt = (M - m) / 255; bins[k] += r * wt; bins[k + 1] += g * wt; bins[k + 2] += b * wt; bins[k + 3] += wt; }
-    let best = -1; for (let k = 0; k < 24; k++) if (bins[k * 4 + 3] > (best < 0 ? 40 : bins[best * 4 + 3])) best = k;
-    if (best >= 0) { const c = [0, 1, 2].map(k => bins[best * 4 + k] / bins[best * 4 + 3]), hx = (c, f) => 'rgb(' + c.map(v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))).join(',') + ')'; pal = [hx(c, 0.35), hx(c, 0), hx(c, -0.38)]; } }
+      const k = Math.min(23, Math.floor(hueOf(r, g, b, M, m))) * 4, wt = (M - m) / 255; bins[k] += r * wt; bins[k + 1] += g * wt; bins[k + 2] += b * wt; bins[k + 3] += wt; tot += wt; }
+    const fc = rgbOf(fill), fM = Math.max(...fc), fm = Math.min(...fc), bgBin = fM >= 60 && fM - fm >= 60 ? Math.min(23, Math.floor(hueOf(fc[0], fc[1], fc[2], fM, fm))) : -1;
+    let best = -1, alt = -1;
+    for (let k = 0; k < 24; k++) { const wt = bins[k * 4 + 3]; if (wt > (best < 0 ? 40 : bins[best * 4 + 3])) best = k;
+      if (bgBin >= 0 && Math.min((k - bgBin + 24) % 24, (bgBin - k + 24) % 24) >= 3 && wt > Math.max(tot * 0.05, alt < 0 ? 40 : bins[alt * 4 + 3])) alt = k; }
+    const pick = alt >= 0 ? alt : best;
+    if (pick >= 0) { const c = [0, 1, 2].map(k => bins[pick * 4 + k] / bins[pick * 4 + 3]), hx = f => 'rgb(' + c.map(v => Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))).join(',') + ')'; pal = [hx(0.35), hx(0), hx(-0.38)]; } }
   const c = mk(W, W), x = c.getContext('2d'); x.lineJoin = 'round'; x.lineCap = 'round';
   const poly = pts => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); };
-  if (st.shadow) { // 납작한 그림자(번짐 없이)
-    const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), pts = all.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), lo = [], up = [];
-    for (const p of pts) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-    for (const p of pts.slice().reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-    x.fillStyle = 'rgba(21,21,27,0.13)';
-    if (flat || o.lay) { poly(lo.slice(0, -1).concat(up.slice(0, -1)).map(p => [p[0] + K * 0.03, p[1] + K * 0.05])); x.fill(); }
+  // 전체 윤곽 = 앞면과 뒷면을 감싸는 볼록 껍질(둥근 모서리에서도 매끈하게 이어짐)
+  const cr = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), hp = all.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), lo = [], up = [];
+  for (const p of hp) { while (lo.length > 1 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (const p of hp.slice().reverse()) { while (up.length > 1 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  const hull = lo.slice(0, -1).concat(up.slice(0, -1));
+  if (st.shadow) { x.fillStyle = 'rgba(21,21,27,0.13)';                                                 // 납작한 그림자(번짐 없이)
+    if (flat || o.lay) { poly(hull.map(p => [p[0] + K * 0.03, p[1] + K * 0.05])); x.fill(); }
     else { x.beginPath(); x.ellipse((x0 + x1) / 2, y1 + K * 0.13, (x1 - x0) * 0.36, K * 0.028, 0, 0, Math.PI * 2); x.fill(); } }
-  // 옆면: 이어진 같은 변끼리 한 조각으로
+  // 옆면: 윤곽 전체를 먹색으로 채운 뒤, 가장 넓게 보이는 한 면(이어진 같은 변)에만 색을 올림
+  poly(hull); x.fillStyle = G.ink; x.fill();
   let s0 = 0; for (let i = 0; i < n; i++) if (side[i] !== side[(i + n - 1) % n]) { s0 = i; break; }
-  const runs = []; for (let t = 0; t < n;) { const i0 = (s0 + t) % n, k = side[i0]; let m = 1; while (t + m < n && side[(s0 + t + m) % n] === k) m++;
+  let big = null; for (let t = 0; t < n;) { const i0 = (s0 + t) % n, k = side[i0]; let m = 1; while (t + m < n && side[(s0 + t + m) % n] === k) m++;
     if (k) { const pts = []; for (let q = 0; q <= m; q++) pts.push(front[(i0 + q) % n]); for (let q = m; q >= 0; q--) pts.push(back[(i0 + q) % n]);
-      let ar = 0; for (let q = 0; q < pts.length; q++) { const p = pts[q], r = pts[(q + 1) % pts.length]; ar += p[0] * r[1] - r[0] * p[1]; } runs.push({ i0, m, pts, ar: Math.abs(ar) }); }
+      let ar = 0; for (let q = 0; q < pts.length; q++) { const p = pts[q], r = pts[(q + 1) % pts.length]; ar += p[0] * r[1] - r[0] * p[1]; } ar = Math.abs(ar); if (!big || ar > big.ar) big = { i0, m, pts, ar }; }
     t += m; }
-  const big = runs.reduce((a, r) => !a || r.ar > a.ar ? r : a, null);                                   // 가장 넓게 보이는 옆면에 형광 띠, 나머지는 먹색
-  for (const r of runs) { const { i0, m, pts } = r; { {
-      poly(pts);
-      if (G.mode === 3 || r !== big) x.fillStyle = G.ink;
-      else { const a = front[i0], b = front[(i0 + m) % n], up = a[1] < b[1] || (a[1] === b[1] && a[0] < b[0]), g = x.createLinearGradient(...(up ? a : b), ...(up ? b : a)); pal.forEach((cc, q) => g.addColorStop(q / (pal.length - 1), cc)); x.fillStyle = g; }
-      x.fill(); x.strokeStyle = G.ink; x.lineWidth = lw; x.stroke(); } } }
+  if (big) { const a = front[big.i0], b = front[(big.i0 + big.m) % n], top = a[1] < b[1] || (a[1] === b[1] && a[0] < b[0]), g = x.createLinearGradient(...(top ? a : b), ...(top ? b : a)); pal.forEach((cc, q) => g.addColorStop(q / (pal.length - 1), cc));
+    x.save(); poly(hull); x.clip(); poly(big.pts); x.fillStyle = g; x.fill(); x.strokeStyle = G.ink; x.lineWidth = lw; x.stroke(); x.restore(); }
+  poly(hull); x.strokeStyle = G.ink; x.lineWidth = lw; x.stroke();
   warpQuad(x, W, face, P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0));
   poly(front); x.strokeStyle = G.ink; x.lineWidth = lw; x.stroke();
   const pad = lw + W * 0.012, cx0 = Math.max(0, x0 - pad), cx1 = Math.min(W, x1 + pad + (st.shadow && (flat || o.lay) ? K * 0.03 : 0)), cy0 = Math.max(0, y0 - pad), cy1 = Math.min(W, y1 + pad + (st.shadow ? K * (flat || o.lay ? 0.05 : 0.17) : 0));
