@@ -677,7 +677,7 @@ function glassTrace(rot, cam, W, K, CX, CY, T, o, sig) {
   for (let i = 0; i < 8; i++) { const x = i & 1 ? 0.5 : -0.5, y = i & 2 ? 0.5 : -0.5, z = i & 4 ? bul : -T, X = a0[0] * x + a1[0] * y + a2[0] * z, Y = a0[1] * x + a1[1] * y + a2[1] * z, Z = a0[2] * x + a1[2] * y + a2[2] * z, f = cam / (cam - Z);
     bx0 = Math.min(bx0, CX + X * f * K); bx1 = Math.max(bx1, CX + X * f * K); by0 = Math.min(by0, CY + Y * f * K); by1 = Math.max(by1, CY + Y * f * K); }
   bx0 = Math.max(0, Math.floor(bx0) - 1); by0 = Math.max(0, Math.floor(by0) - 1); bx1 = Math.min(W, Math.ceil(bx1) + 1); by1 = Math.min(W, Math.ceil(by1) + 1);
-  const bw = Math.max(1, bx1 - bx0), bh = Math.max(1, by1 - by0), under = new ImageData(bw, bh), over = new ImageData(bw, bh), ud = under.data, od = over.data; const rough = new Uint8Array(bw * bh);
+  const bw = Math.max(1, bx1 - bx0), bh = Math.max(1, by1 - by0), under = new ImageData(bw, bh), over = new ImageData(bw, bh), ud = under.data, od = over.data; const rough = new Uint8Array(bw * bh), uv = new Float32Array(bw * bh * 2), uw = new Uint8Array(bw * bh), body = new ImageData(bw, bh), bd = body.data;
   for (let py = 0; py < bh; py++) for (let px = 0; px < bw; px++) {
     let dx = (bx0 + px + 0.5 - CX) / K, dy = (by0 + py + 0.5 - CY) / K, dz = -cam; const il = 1 / Math.hypot(dx, dy, dz); dx *= il; dy *= il; dz *= il;
     const rx = a0[0] * dx + a0[1] * dy + a0[2] * dz, ry = a1[0] * dx + a1[1] * dy + a1[2] * dz, rz = a2[0] * dx + a2[1] * dy + a2[2] * dz;   // 시선(물체 공간)
@@ -692,6 +692,7 @@ function glassTrace(rot, cam, W, K, CX, CY, T, o, sig) {
     if (!hit) for (let i = 0, n = bul ? 150 : 72; i < n; i++) { const d = sdf(ex + rx * t, ey + ry * t, ez + rz * t); if (d < 0.0004) { hit = true; nx = gx; ny = gy; nz = gz; break; } t += d * relax; if (t > tf + 0.01) break; }
     if (!hit) continue;
     let X = ex + rx * t, Y = ey + ry * t, Z = ez + rz * t;
+    { const q = py * bw + px; uv[q * 2] = X; uv[q * 2 + 1] = Y; uw[q] = 255 * sm(0.02, 0.18, nz); bd[q * 4 + 3] = 255; }   // 윗면(둥글게 말려 내려가는 어깨까지)에 닿은 자리 — 로고가 입혀질 곳
     const c1 = Math.max(1e-4, -(rx * nx + ry * ny + rz * nz)), Fr = F0 + (1 - F0) * (1 - c1) ** 5;
     // 겉면 반사
     let qx = rx + 2 * c1 * nx, qy = ry + 2 * c1 * ny, qz = rz + 2 * c1 * nz;
@@ -746,8 +747,8 @@ function glassTrace(rot, cam, W, K, CX, CY, T, o, sig) {
     for (let py = rad; py < bh - rad; py++) for (let px = rad; px < bw - rad; px++) { if (!rough[py * bw + px]) continue; let g = 0, g1 = 0, g2 = 0, a = 0, n = 0;
       for (let j = -rad; j <= rad; j++) for (let i = -rad; i <= rad; i++) { const q = ((py + j) * bw + px + i) * 4, al = src[q + 3]; if (!al) continue; g += src[q] * al; g1 += src[q + 1] * al; g2 += src[q + 2] * al; a += al; n++; }
       if (a > 0) { const p = (py * bw + px) * 4; ud[p] = g / a; ud[p + 1] = g1 / a; ud[p + 2] = g2 / a; ud[p + 3] = a / n; } } }
-  const cu = mk(bw, bh), co = mk(bw, bh); cu.getContext('2d').putImageData(under, 0, 0); co.getContext('2d').putImageData(over, 0, 0);
-  return { under: cu, over: co, x: bx0, y: by0 };
+  const cu = mk(bw, bh), co = mk(bw, bh), cb = mk(bw, bh); cu.getContext('2d').putImageData(under, 0, 0); co.getContext('2d').putImageData(over, 0, 0); cb.getContext('2d').putImageData(body, 0, 0);
+  return { under: cu, over: co, body: cb, uv, uw, x: bx0, y: by0 };
 }
 // 면 그림을 화면의 네 점(q0 왼쪽 위 → 시계 방향)에 입힘: 역투영으로 픽셀마다 샘플링 (이음선 없음)
 function warpQuad(x, W, tex, q0, q1, q2, q3) {
@@ -811,17 +812,25 @@ function glass3d(it, o, G) {
     else { x.filter = 'blur(' + W * 0.014 + 'px)'; x.fillStyle = shc(0.13); x.beginPath(); x.ellipse((x0 + x1) / 2, yb + W * 0.05, (x1 - x0) * 0.4, W * 0.013, 0, 0, Math.PI * 2); x.fill(); }
     x.restore();
     if ((flat || o.lay) && !G.opaque) { x.save(); x.globalCompositeOperation = 'destination-out'; x.globalAlpha = flat ? 1 : 0.6; poly(flat ? front : foot === outl ? back : foot.map(([u, v]) => P(u, v, -T))); x.fill(); x.restore(); } }
-  // 로고가 유리 뒷면에 드리우는 옅은 그림자(유리 너머로 비쳐 보임)
+  // 로고가 유리 속에 드리우는 옅은 그림자: 앞면 바로 아래 얕은 곳에, 어느 방향에서 봐도 빛 반대편(오른쪽 아래)으로만 지게
   const L = it.logo, flatLogo = !st.lift || (it.full && sizeOf(it) >= 0.98) || (bgKey(it) === 'fill' && !it.ownBg);
-  if (L && G.logoShadow) { const B = 512, sh = mk(B, B), sx = sh.getContext('2d'), s = B * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s, t = mk(B, B), tx = t.getContext('2d');
+  if (L && G.logoShadow && !G.opaque) { const B = 512, sh = mk(B, B), sx = sh.getContext('2d'), s = B * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s, t = mk(B, B), tx = t.getContext('2d');
     tx.drawImage(L, (B - dw) / 2 + (it.ox || 0) * B, (B - dh) / 2 + (it.oy || 0) * B, dw, dh); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = '#0a0f1c'; tx.fillRect(0, 0, B, B);
-    const fl = faceLight(flat ? null : o), lz = Math.max(0.35, fl.L[2]), sd = B * T * 0.16;                      // 유리 두께만큼 떨어진 뒷면에, 빛 반대편으로
+    const fl = faceLight(flat ? null : o), lz = Math.max(0.35, fl.L[2]), sd = B * T * 0.2;                      // 유리 두께만큼 떨어진 뒷면에, 빛 반대편으로
     const ins = B * 0.03; sx.save(); rr(sx, ins, ins, B - ins * 2, Math.max(0, B * R - ins)); sx.clip(); sx.filter = 'blur(' + B * 0.02 + 'px)'; sx.globalAlpha = G.logoShadow; sx.drawImage(t, clamp(-fl.L[0] / lz, -1.4, 1.4) * sd, clamp(-fl.L[1] / lz, -1.4, 1.4) * sd); sx.restore();
-    warpQuad(x, W, sh, ...quad(-T)); }
+    warpQuad(x, W, sh, ...quad(-T * 0.22)); }
   const key = [o.rx, o.ry, o.rz, o.cam, T, RAD(), W, JSON.stringify(G), tint ? tint.key || tint.sig : ''].join('|');   // 유리 몸체는 로고와 무관 → 같은 모양이면 다시 계산하지 않음(로고 크기·돌출만 바꿀 때 빠르게)
   if (glass3d.key !== key) { glass3d.key = key; glass3d.g = glassTrace(rot, o.cam, W, K, CX, CY, T, G, tint && tint.sig); }
   const g = glass3d.g;
-  const logo = () => { if (!L) return; const lc = mk(F, F), lx = lc.getContext('2d'); lx.save(); rr(lx, 0, 0, F, F * R); lx.clip(); drawLogo(lx, it, F, st.lift, 0.35, faceLight(flat ? null : o, GLOSS.glass * (flatLogo ? 0.5 : 1))); lx.restore(); warpQuad(x, W, lc, ...quad(0)); };
+  const logo = () => { if (!L) return; const lc = mk(F, F), lx = lc.getContext('2d'); lx.save(); rr(lx, 0, 0, F, F * R); lx.clip(); drawLogo(lx, it, F, st.lift, 0.35, faceLight(flat ? null : o, GLOSS.glass * (flatLogo ? 0.5 : 1))); lx.restore();
+    if (G.bulge) { const lt = mk(W, W), tx = lt.getContext('2d'); warpQuad(tx, W, lc, ...quad(0)); tx.globalCompositeOperation = 'destination-in'; tx.drawImage(g.body, g.x, g.y); x.drawImage(lt, 0, 0); return; }   // 젤리: 로고는 봉긋한 윗면 아래(몸체 속)에 평평하게 — 윤곽 밖으로 나간 부분만 잘라냄
+    // 유리: 로고를 윗면에 입힘 — 화면의 점마다 그 자리에 보이는 윗면 좌표의 로고 색을 가져옴 → 둥근 모서리를 따라 말려 내려가고, 어느 방향에서도 윤곽 밖으로 삐져나오지 않음
+    const src = lx.getImageData(0, 0, F, F).data, bw = g.under.width, bh = g.under.height, im = new ImageData(bw, bh), d = im.data, uv = g.uv, uw = g.uw;
+    for (let q = 0, n = bw * bh; q < n; q++) { const wt = uw[q]; if (!wt) continue; const fx = (uv[q * 2] + 0.5) * F - 0.5, fy = (uv[q * 2 + 1] + 0.5) * F - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy);
+      if (x0 < -1 || y0 < -1 || x0 >= F || y0 >= F) continue; const tx = fx - x0, ty = fy - y0; let r = 0, gg = 0, b = 0, a = 0;
+      for (let j = 0; j < 2; j++) { const yy = y0 + j; if (yy < 0 || yy >= F) continue; for (let i = 0; i < 2; i++) { const xx = x0 + i; if (xx < 0 || xx >= F) continue; const k = (yy * F + xx) * 4, al = src[k + 3] * (i ? tx : 1 - tx) * (j ? ty : 1 - ty); r += src[k] * al; gg += src[k + 1] * al; b += src[k + 2] * al; a += al; } }
+      if (a > 0.5) { const k = q * 4; d[k] = r / a; d[k + 1] = gg / a; d[k + 2] = b / a; d[k + 3] = a * wt / 255; } }
+    const lt = mk(bw, bh); lt.getContext('2d').putImageData(im, 0, 0); x.drawImage(lt, g.x, g.y); };
   x.drawImage(g.under, g.x, g.y);
   if (flatLogo || G.bulge) { logo(); x.drawImage(g.over, g.x, g.y); } else { x.drawImage(g.over, g.x, g.y); logo(); }   // 면에 붙인 로고는 유리 반사 아래, 돌출한 로고는 위
   if (flat) { const out = mk(W / SS, W / SS), ox = out.getContext('2d'); ox.imageSmoothingEnabled = true; ox.imageSmoothingQuality = 'high'; ox.drawImage(c, 0, 0, out.width, out.height); return out; }
@@ -933,8 +942,9 @@ function illust(it, o) {
   // 옆면 조각: 보이는 것만, 어느 변(위·오른쪽·아래·왼쪽)인지
   const side = new Array(n).fill('');
   for (let i = 0; i < n; i++) { const j = (i + 1) % n, [au, av] = outl[i], [bu, bv] = outl[j], nx = bv - av, ny = -(bu - au);
+    if (Math.hypot(nx, ny) < 1e-9) { side[i] = i ? side[i - 1] : ''; continue; }                              // 길이가 없는 변(모서리 이음매)은 앞 변을 따름
     const vis = flat ? nx * 0.62 + ny * 0.78 > 0.02 * Math.hypot(nx, ny) : rot([nx, ny, 0])[2] > -0.02 * Math.hypot(nx, ny);
-    if (vis) side[i] = Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 'R' : 'L') : (ny > 0 ? 'B' : 'T'); }
+    if (vis) side[i] = R >= 0.4 ? 'V' : Math.abs(nx) > Math.abs(ny) ? (nx > 0 ? 'R' : 'L') : (ny > 0 ? 'B' : 'T'); }
   // 옆면 색: 로고에서 가장 선명한 색(앞면 바탕과 다른 색이 있으면 그 색, 없으면 바탕색)을 밝은 쪽→짙은 쪽으로. 색이 없는 흑백 로고는 형광 띠
   let pal = G.pals[[...it.name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 3];
   { const d = fx.getImageData(0, 0, F, F).data, bins = new Float64Array(24 * 4), hueOf = (r, g, b, M, m) => (M === r ? ((g - b) / (M - m) + 6) % 6 : M === g ? (b - r) / (M - m) + 2 : (r - g) / (M - m) + 4) * 4; let tot = 0;
@@ -963,6 +973,8 @@ function illust(it, o) {
     if (k) { const pts = []; for (let q = 0; q <= m; q++) pts.push(front[(i0 + q) % n]); for (let q = m; q >= 0; q--) pts.push(back[(i0 + q) % n]);
       let ar = 0; for (let q = 0; q < pts.length; q++) { const p = pts[q], r = pts[(q + 1) % pts.length]; ar += p[0] * r[1] - r[0] * p[1]; } ar = Math.abs(ar); if (!big || ar > big.ar) big = { i0, m, pts, ar }; }
     t += m; }
+  if (big && R >= 0.4 && big.m > 3) { const h = big.m >> 1, part = (i0, m) => { const pts = []; for (let q = 0; q <= m; q++) pts.push(front[(i0 + q) % n]); for (let q = m; q >= 0; q--) pts.push(back[(i0 + q) % n]); let ar = 0; for (let q = 0; q < pts.length; q++) { const p = pts[q], r = pts[(q + 1) % pts.length]; ar += p[0] * r[1] - r[0] * p[1]; } return { i0, m, pts, ar: Math.abs(ar) }; };
+    const p1 = part(big.i0, h), p2 = part((big.i0 + h) % n, big.m - h); big = p1.ar > p2.ar ? p1 : p2; }                // 동그라미: 모서리가 없으니 보이는 옆면을 반으로 나눠 넓은 쪽에 색
   if (big) { const a = front[big.i0], b = front[(big.i0 + big.m) % n], top = a[1] < b[1] || (a[1] === b[1] && a[0] < b[0]), g = x.createLinearGradient(...(top ? a : b), ...(top ? b : a)); pal.forEach((cc, q) => g.addColorStop(q / (pal.length - 1), cc));
     x.save(); poly(hull); x.clip(); poly(big.pts); x.fillStyle = g; x.fill(); x.strokeStyle = G.ink; x.lineWidth = lw; x.stroke(); x.restore(); }
   poly(hull); x.strokeStyle = G.ink; x.lineWidth = lw; x.stroke();
