@@ -591,7 +591,7 @@ const GLASS = { tint: 0.8, toneBlur: 0, ior: 1.5, thick: 1.55, fil: 0.42, absorb
 function glassEnv(o, cam) {
   const sm = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   const nrm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-  const L = o.lights.map(l => { const C = nrm(l.c), U0 = nrm(crs(C, [0, 1, 0])), V0 = crs(C, U0), c = Math.cos(l.rot), s = Math.sin(l.rot);
+  const L = o.lights.map(l => { const C = nrm(l.c), U0 = nrm(crs(l.arc ? [0, 0, 1] : C, l.arc ? C : [0, 1, 0])), V0 = crs(C, U0), c = Math.cos(l.rot || 0), s = Math.sin(l.rot || 0);   // arc: 긴 쪽이 면 둘레 방향 → 둥근 어깨에 괄호 모양으로 맺힘
     return { C, U: U0.map((u, i) => u * c + V0[i] * s), V: V0.map((v, i) => v * c - U0[i] * s), wa: l.wa, wb: l.wb, s: l.s, I: l.I }; });
   // 반사용: 앞면 한가운데의 반사 방향을 z로 둔 좌표(x 오른쪽 · y 아래). 어느 각도에서 봐도 앞면에 같은 창 빛이 걸림
   const refl = (x, y, z, part) => {
@@ -612,6 +612,9 @@ function glassEnv(o, cam) {
 // 유리에 물들일 색: 배경이 '채우기'면 로고의 원래 바탕색, '검정'이면 짙은 회색(스모크), '흰색'이면 없음(맑은 유리)
 // 돌려주는 값은 색 채널별 흡수량 — 유리 속을 지나는 길이만큼 그 색이 빠져서, 두꺼운 가장자리일수록 색이 짙어짐
 function glassTint(it, G) { G = G || GLASS;
+  if (G.opaque) {   // 불투명 젤리는 몸체가 그 색 그대로(꽉 찬 아이콘은 아이콘 둘레색) — 흰색이면 흰 젤리
+    const k = bgKey(it), h = !st.bg && it.full && sizeOf(it) >= 1 ? it.fillc : k === 'white' ? '#ffffff' : k === 'black' ? '#17171b' : it.fillc, c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+    return Math.min(...c) > 0.95 ? null : { sig: c.map(v => -Math.log(Math.max(v, 0.03))), rgb: c.map(v => Math.round(v * 255)) }; }
   if (!st.bg && it.full && sizeOf(it) >= 1) return null;
   const k = bgKey(it); if (k === 'white') return null;
   const h = k === 'black' ? '#17171b' : it.fillc, c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255), a = c.map(v => 1 - v), m = Math.max(...a);
@@ -629,7 +632,8 @@ function glassToneMap(it, base, G) { G = G || GLASS;                            
   const d = x.getImageData(0, 0, B, B).data, map = new Float32Array(B * B * 3);
   for (let q = 0; q < B * B; q++) { const i = q * 4, al = d[i + 3] / 255; if (!al) continue; const a0 = 1 - d[i] / 255, a1 = 1 - d[i + 1] / 255, a2 = 1 - d[i + 2] / 255, m = Math.max(a0, a1, a2); if (m <= 0.06) continue;
     const k = al * G.tint / Math.sqrt(m); map[q * 3] = a0 * k; map[q * 3 + 1] = a1 * k; map[q * 3 + 2] = a2 * k; }
-  return { sig: { map, B }, rgb: it.toneRgb, key: [it.uid || (it.uid = ++glassToneMap.n), sizeOf(it), it.ox || 0, it.oy || 0, base ? base.rgb : '', G.toneBlur, G.tint].join(',') };
+  if (G.opaque) for (let q = 0; q < B * B; q++) { const i = q * 4, al = d[i + 3] / 255; for (let k = 0; k < 3; k++) map[q * 3 + k] = -al * Math.log(Math.max(d[i + k] / 255, 0.03)); }   // 불투명 젤리: 그 자리 색 그대로
+  return { sig: { map, B }, rgb: it.toneRgb, key: [it.uid || (it.uid = ++glassToneMap.n), sizeOf(it), it.ox || 0, it.oy || 0, base ? base.rgb : '', G.toneBlur, G.tint, G.opaque || 0].join(',') };
 }
 glassToneMap.n = 0;
 // 유리판 한 장을 광선 추적 → under(유리 몸체: 굴절·그늘) / over(겉면 반사) 두 겹
@@ -690,7 +694,7 @@ function glassTrace(rot, cam, W, K, CX, CY, T, o, sig) {
       let sx = nx * o.bend, sy = ny * o.bend, sz = Math.max(nz, 0.05); const sl = 1 / Math.hypot(sx, sy, sz); sx *= sl; sy *= sl; sz *= sl;
       const cs = -(rx * sx + ry * sy + rz * sz), ux = rx + 2 * cs * sx, uy = ry + 2 * cs * sy, uz = rz + 2 * cs * sz;
       const jx = a0[0] * ux + a1[0] * uy + a2[0] * uz, jy = a0[1] * ux + a1[1] * uy + a2[1] * uz, jz = a0[2] * ux + a1[2] * uy + a2[2] * uz;
-      Lr = Lr * o.lightK * sm(-0.25, 0.2, nz) + env.refl(jx * U[0] + jy * U[1] + jz * U[2], jx * V[0] + jy * V[1] + jz * V[2], jx * rc[0] + jy * rc[1] + jz * rc[2], 1) * (o.rim + (1 - o.rim) * sm(0.1, 0.5, nz));
+      Lr = Lr * o.lightK * sm(0.1, 0.4, nz) * sm(0.12, 0.45, c1) + env.refl(jx * U[0] + jy * U[1] + jz * U[2], jx * V[0] + jy * V[1] + jz * V[2], jx * rc[0] + jy * rc[1] + jz * rc[2], 1) * (o.rim + (1 - o.rim) * sm(0.1, 0.5, nz));
     } else Lr = env.refl(kx * U[0] + ky * U[1] + kz * U[2], kx * V[0] + ky * V[1] + kz * V[2], kx * rc[0] + ky * rc[1] + kz * rc[2]);
     const rf = Math.min(1, Fr * Lr * o.refl);
     // 유리 안으로 굴절 → 내부 전반사를 거쳐 나올 때까지
@@ -715,12 +719,16 @@ function glassTrace(rot, cam, W, K, CX, CY, T, o, sig) {
     const L1 = Math.min(1, env.back(bx, by, bz) * (1 - Fr) * (1 - Fo) * tau), D = env.dark(bx, by, bz);
     const aE = we * (L1 + D - L1 * D), gE = we * L1 * (1 - D);                                    // 꺾여 나온 빛: 밝은 곳은 흰 빛으로, 어두운 곳은 윤곽선으로
     const hx = ex + rx * t, hy = ey + ry * t, tone = o.tone * (0.3 + 0.7 * sm(-0.55, 0.65, hx + hy)) * (1 - Math.min(1, rf / 0.1)), dR = Fr * (1 - Math.min(1, Lr));   // 유리 그늘은 빛 반대편(오른쪽 아래)으로 갈수록 · 비스듬한 가장자리는 어두운 방이 비쳐 윤곽선이 됨
-    let k0 = 1, k1 = 1, k2 = 1; if (sig) { const pl = Math.max(o.minPath || 0, Math.min(path / T, 4)); let s0, s1, s2;
+    let k0 = 1, k1 = 1, k2 = 1; if (sig) { const pl = o.opaque ? 1 : Math.max(o.minPath || 0, Math.min(path / T, 4)); let s0, s1, s2;
       if (sig.B) { const MB = sig.B, mi = (Math.min(MB - 1, Math.max(0, (hy + 0.5) * MB | 0)) * MB + Math.min(MB - 1, Math.max(0, (hx + 0.5) * MB | 0))) * 3; s0 = sig.map[mi]; s1 = sig.map[mi + 1]; s2 = sig.map[mi + 2]; }   // 자리마다 다른 색(여러 톤 바탕)
       else { s0 = sig[0]; s1 = sig[1]; s2 = sig[2]; }
       k0 = Math.exp(-s0 * pl); k1 = Math.exp(-s1 * pl); k2 = Math.exp(-s2 * pl); }   // 색유리: 지나온 길이만큼 색이 빠짐
     const B = (1 - tone) * tau * (1 - aE) * (1 - dR), bm = B * Math.min(k0, k1, k2), aU = 1 - bm, p = (py * bw + px) * 4;   // 곧게 통과하면 거의 투명 · 빛이 비친 자리는 더 맑게
-    if (o.opaque) { ud[p] = 255 * Math.min(1, gE * k0 + B * k0); ud[p + 1] = 255 * Math.min(1, gE * k1 + B * k1); ud[p + 2] = 255 * Math.min(1, gE * k2 + B * k2); ud[p + 3] = 255; }   // 불투명: 흰 바탕 위에 놓인 것처럼 속까지 채움
+    if (o.opaque) {   // 불투명 젤리: 몸체색이 앞면에서 옆·뒤까지 그대로 이어지고, 빛 쪽에서 반대쪽으로 서서히 어두워짐(면이 나뉘어 보이지 않게). 비스듬한 가장자리는 빛이 배어 살짝 밝게
+      const hl = 0.5 + 0.5 * ((a0[0] * nx + a1[0] * ny + a2[0] * nz) * LIGHT[0] + (a0[1] * nx + a1[1] * ny + a2[1] * nz) * LIGHT[1] + (a0[2] * nx + a1[2] * ny + a2[2] * nz) * LIGHT[2]);
+      const sh = o.dim + (1 - o.dim) * sm(0, 1, hl), gl = o.glow * (1 - c1) * (1 - c1);
+      const nh = Math.max(0, (a0[0] * nx + a1[0] * ny + a2[0] * nz) * -0.247 + (a0[1] * nx + a1[1] * ny + a2[1] * nz) * -0.329 + (a0[2] * nx + a1[2] * ny + a2[2] * nz) * 0.911), sp = o.soft * Math.pow(nh, o.softPow);   // 빛 쪽 어깨에 넓게 번지는 윗광
+      let v = k0 * sh; v += Math.max(0, Math.sqrt(k0) - v) * gl; ud[p] = 255 * (v + (1 - v) * sp); v = k1 * sh; v += Math.max(0, Math.sqrt(k1) - v) * gl; ud[p + 1] = 255 * (v + (1 - v) * sp); v = k2 * sh; v += Math.max(0, Math.sqrt(k2) - v) * gl; ud[p + 2] = 255 * (v + (1 - v) * sp); ud[p + 3] = 255; }
     else { if (aU > 0) { ud[p] = 255 * Math.min(aU, gE * k0 + B * k0 - bm) / aU; ud[p + 1] = 255 * Math.min(aU, gE * k1 + B * k1 - bm) / aU; ud[p + 2] = 255 * Math.min(aU, gE * k2 + B * k2 - bm) / aU; }
       ud[p + 3] = 255 * aU; }
     if (nb || !out) rough[py * bw + px] = 1;
@@ -759,7 +767,12 @@ function warpQuad(x, W, tex, q0, q1, q2, q3) {
   fx.putImageData(fo, 0, 0); x.drawImage(fc, bx0, by0);
 }
 /* 젤리: 유리와 같은 방식으로 계산하되 옆 모서리를 통통하게 굴리고 윗면을 봉긋하게 부풀림. 속이 비치지 않는 불투명한 몸체에 색이 짙게 배고, 로고는 젤리 속에 잠김 */
-const JELLY = Object.assign({}, GLASS, { thick: 1.95, fil: 0.5, filMax: 0.17, bulge: 0.14, dome: 2.4, bend: 0.045, tint: 1.15, lightK: 0.3, rim: 0.15, ss: 0.8, minPath: 0.7, opaque: 1, shade: 1.6 });
+const JELLY = Object.assign({}, GLASS, { thick: 1.95, fil: 0.5, filMax: 0.17, bulge: 0.14, dome: 2.4, bend: 0.045, tint: 1.15, lightK: 1, rim: 0.15, ss: 0.8, minPath: 0.7, opaque: 1, shade: 1.6, dim: 0.58, glow: 0.35, soft: 0.3, softPow: 9,
+  sheen: 0, sheen2: 0,                                                              // 유리의 비스듬한 창 빛 줄 대신, 젤리다운 작은 반짝임
+  lights: [
+    { c: [-0.56, -0.71, 0.42], arc: 1, wa: 0.3, wb: 0.065, s: 0.018, I: 24 },       // 빛 쪽(왼쪽 위) 어깨를 따라 휘는 또렷한 반짝임
+    { c: [-0.86, -0.25, 0.44], arc: 1, wa: 0.06, wb: 0.06, s: 0.018, I: 24 },      // 그 아래 이어지는 작은 점
+    { c: [0.58, 0.7, 0.42], arc: 1, wa: 0.2, wb: 0.035, s: 0.02, I: 7 } ] });       // 반대편(오른쪽 아래) 어깨의 옅은 되비침
 // 유리 질감 한 장: o = 방향(V3), 없으면 정면
 function glass3d(it, o, G) {
   G = G || GLASS; const flat = !o; if (flat) o = { rx: 0, ry: 0, rz: 0, cam: 6, T: 0.16 };
@@ -785,11 +798,11 @@ function glass3d(it, o, G) {
   if (tones) it = Object.assign(Object.create(it), { logo: it.fore, full: false, ownBg: true });   // 색면은 유리색이 됐으니 그 위의 표식만 로고로 그림
   const shc = (al) => (al *= G.shade || 1, tint) ? 'rgba(' + tint.rgb.map(v => Math.round(v * 0.45)) + ',' + Math.min(1, al * 1.5) + ')' : 'rgba(0,0,0,' + al + ')';   // 색유리는 그림자에도 색이 비침
   if (st.shadow) { x.save();
-    if (flat) { x.shadowColor = shc(G.drop); x.shadowBlur = K * 0.09; x.shadowOffsetY = K * 0.045; poly(front); x.fillStyle = '#000'; x.fill(); }
+    if (flat) { x.shadowColor = shc(G.drop); x.shadowBlur = K * 0.09; x.shadowOffsetY = K * 0.045; if (G.opaque) { x.shadowOffsetX = W * 2; x.translate(-W * 2, 0); } poly(front); x.fillStyle = '#000'; x.fill(); }
     else if (o.lay) { x.filter = 'blur(' + W * 0.016 + 'px)'; x.fillStyle = shc(0.22); poly(foot.map(([u, v]) => { const p = P(u, v, -T - 0.01); return [p[0], p[1] + W * 0.022]; })); x.fill(); }
     else { x.filter = 'blur(' + W * 0.014 + 'px)'; x.fillStyle = shc(0.13); x.beginPath(); x.ellipse((x0 + x1) / 2, yb + W * 0.05, (x1 - x0) * 0.4, W * 0.013, 0, 0, Math.PI * 2); x.fill(); }
     x.restore();
-    if (flat || o.lay) { x.save(); x.globalCompositeOperation = 'destination-out'; x.globalAlpha = flat ? 1 : 0.6; poly(flat ? front : foot === outl ? back : foot.map(([u, v]) => P(u, v, -T))); x.fill(); x.restore(); } }
+    if ((flat || o.lay) && !G.opaque) { x.save(); x.globalCompositeOperation = 'destination-out'; x.globalAlpha = flat ? 1 : 0.6; poly(flat ? front : foot === outl ? back : foot.map(([u, v]) => P(u, v, -T))); x.fill(); x.restore(); } }
   // 로고가 유리 뒷면에 드리우는 옅은 그림자(유리 너머로 비쳐 보임)
   const L = it.logo, flatLogo = !st.lift || (it.full && sizeOf(it) >= 0.98) || (bgKey(it) === 'fill' && !it.ownBg);
   if (L && G.logoShadow) { const B = 512, sh = mk(B, B), sx = sh.getContext('2d'), s = B * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s, t = mk(B, B), tx = t.getContext('2d');
