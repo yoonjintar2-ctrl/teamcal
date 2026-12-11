@@ -640,7 +640,7 @@ function glassTint(it, G) { G = G || GLASS;
 // 바탕이 여러 톤인 로고: 원래 색을 쓰는 경우(배경 '채우기', 또는 꽉 찬 아이콘 그대로)에만 색면을 유리색으로 씀
 const useTones = it => !!it.tone && (bgKey(it) === 'fill' || (!st.bg && it.full && sizeOf(it) >= 1));
 function glassToneMap(it, base, G) { G = G || GLASS;                                             // 면 위 자리마다의 색 흡수량(B×B) — 바탕색 위에 로고의 색면을 로고와 같은 자리·크기로 얹음
-  const B = 512, c = mk(B, B), x = c.getContext('2d'), L = it.tone, s = B * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s;
+  const B = G.opaque ? 1024 : 512, c = mk(B, B), x = c.getContext('2d'), L = it.tone, s = B * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s;
   if (base) { x.fillStyle = 'rgb(' + base.rgb + ')'; x.fillRect(0, 0, B, B); }
   x.imageSmoothingQuality = 'high'; if (G.toneBlur) x.filter = 'blur(' + B * G.toneBlur + 'px)';
   x.drawImage(L, (B - dw) / 2 + (it.ox || 0) * B, (B - dh) / 2 + (it.oy || 0) * B, dw, dh); x.filter = 'none';
@@ -810,8 +810,10 @@ function glass3d(it, o, G) {
   const all = front.concat(back, G.bulge ? [P(0.5, 0.5, G.bulge), P(0.3, 0.3, G.bulge * 0.8), P(0.7, 0.3, G.bulge * 0.8), P(0.3, 0.7, G.bulge * 0.8), P(0.7, 0.7, G.bulge * 0.8)] : []), xs = all.map(p => p[0]), ys = all.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), yb = Math.max(...ys);
   const c = mk(W, W), x = c.getContext('2d'), poly = pts => { x.beginPath(); pts.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.closePath(); };
   // 그림자: 유리는 빛이 통과하므로 옅게, 판 아래는 더 옅게
-  const tones = useTones(it), tint = tones ? glassToneMap(it, bgKey(it) === 'fill' && !it.full ? glassTint(it, G) : null, G) : glassTint(it, G);
-  if (tones) it = Object.assign(Object.create(it), { logo: it.fore, full: false, ownBg: true });   // 색면은 유리색이 됐으니 그 위의 표식만 로고로 그림
+  const tones = useTones(it), whole = G.opaque && tones && !st.lift;   // 젤리(불투명)에 로고를 붙여 쓸 때는 색면·표식을 나누지 않고 아이콘 그림을 통째로 몸체에 입힘 → 나누기 어려운 아이콘(입체 무늬·그러데이션 표식)도 원래 모습 그대로
+  const tint = whole ? glassToneMap(Object.assign(Object.create(it), { tone: it.logo, uid: 'w' + (it.uid || (it.uid = ++glassToneMap.n)) }), glassTint(it, G), G) : tones ? glassToneMap(it, bgKey(it) === 'fill' && !it.full ? glassTint(it, G) : null, G) : glassTint(it, G);
+  if (whole) it = Object.assign(Object.create(it), { logo: null });
+  else if (tones) it = Object.assign(Object.create(it), { logo: it.fore, full: false, ownBg: true });   // 색면은 유리색이 됐으니 그 위의 표식만 로고로 그림
   const shc = (al) => (al *= G.shade || 1, tint) ? 'rgba(' + tint.rgb.map(v => Math.round(v * 0.45)) + ',' + Math.min(1, al * 1.5) + ')' : 'rgba(0,0,0,' + al + ')';   // 색유리는 그림자에도 색이 비침
   if (st.shadow) { x.save();
     if (flat) { x.shadowColor = shc(G.drop); x.shadowBlur = K * 0.09; x.shadowOffsetY = K * 0.045; if (G.opaque) { x.shadowOffsetX = W * 2; x.translate(-W * 2, 0); } poly(front); x.fillStyle = '#000'; x.fill(); }
