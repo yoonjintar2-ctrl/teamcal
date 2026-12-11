@@ -164,7 +164,7 @@ const dist = (r, g, b, c) => Math.sqrt((r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - 
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 
 /* ---------- 설정 ---------- */
-const st = { shadow: 1, d3: '', tex: 'base', lift: 1, radius: 30, bg: '' };   // d3: 방향 · tex: 질감 · lift: 로고 돌출(0 붙임, 1 살짝, 2 많이)   // bg: '' = 로고마다 기본값(흰색, 흰색이 안 맞으면 추천색) · 한번 고르면 계속 유지
+const st = { shadow: 1, d3: '', tex: 'base', lift: 0, radius: 30, bg: '' };   // d3: 방향 · tex: 질감 · lift: 로고 돌출(0 붙임, 1 살짝, 2 많이)   // bg: '' = 로고마다 기본값(흰색, 흰색이 안 맞으면 추천색) · 한번 고르면 계속 유지
 const DEF = { ...st };
 const RAD = () => st.radius;                                  // 모서리 굴곡(50%면 동그라미)
 const saveSt = () => {};
