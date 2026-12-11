@@ -477,14 +477,21 @@ function splitTones(od, w, h, mode, bgc, pic) {
   let nOp = 0; for (let q = 0; q < N; q++) if (od[q * 4 + 3] >= 128) nOp++;
   const nFore = nOp - qn; if (qn < N * 0.25 || nFore < N * 0.012 || nFore > nOp * 0.6) return null;   // 색면이 넓고, 그 위에 표식이 남아야 함
   const fore = mk(w, h), tc = mk(w, h), fd = new ImageData(w, h), td = new ImageData(w, h); let r = 0, g = 0, b = 0;
+  // 표식 바로 둘레의 색면(표식과 바탕이 섞인 테)은 색면 색으로 쓰지 않음 → 메울 때 둘레 색으로 채워 표식 모양 유령 테두리가 몸체에 남지 않게(젤리처럼 색이 그대로 보이는 질감에서 두드러짐)
+  const near = new Uint8Array(N), RB = Math.max(3, Math.round(Math.max(w, h) * 0.012));
+  { const rowD = new Int32Array(N).fill(1e9); for (let y = 0; y < h; y++) { let last = -1e9; for (let x = 0; x < w; x++) { const q = y * w + x; if (!tone[q] && op(q)) last = x; rowD[q] = x - last; } last = 1e9; for (let x = w - 1; x >= 0; x--) { const q = y * w + x; if (!tone[q] && op(q)) last = x; rowD[q] = Math.min(rowD[q], last - x); } }
+    for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { const q = y * w + x; if (!tone[q] || rowD[q] > RB) continue; near[q] = 1; }
+    for (let x = 0; x < w; x++) { let last = -1e9; for (let y = 0; y < h; y++) { const q = y * w + x; if (rowD[q] === 0) last = y; if (tone[q] && y - last <= RB) near[q] = 1; } last = 1e9; for (let y = h - 1; y >= 0; y--) { const q = y * w + x; if (rowD[q] === 0) last = y; if (tone[q] && last - y <= RB) near[q] = 1; } } }
   let nt = 0;
-  for (let q = 0; q < N; q++) { if (gone && gone[q]) continue; const i = q * 4, d = tone[q] ? td.data : fd.data; d[i] = od[i]; d[i + 1] = od[i + 1]; d[i + 2] = od[i + 2]; d[i + 3] = od[i + 3]; if (tone[q]) { r += od[i]; g += od[i + 1]; b += od[i + 2]; nt++; } }
+  for (let q = 0; q < N; q++) { if (gone && gone[q]) continue; if (near[q]) continue; const i = q * 4, d = tone[q] ? td.data : fd.data; d[i] = od[i]; d[i + 1] = od[i + 1]; d[i + 2] = od[i + 2]; d[i + 3] = od[i + 3]; if (tone[q]) { r += od[i]; g += od[i + 1]; b += od[i + 2]; nt++; } }
   fore.getContext('2d').putImageData(fd, 0, 0); tc.getContext('2d').putImageData(td, 0, 0);
   // 표식이 있던 자리는 둘레 색으로 메움(작게 줄였다 키워 덮기) → 로고 실루엣 안으로만 남김
   const out = mk(w, h), x = out.getContext('2d'), sil = mk(w, h); sil.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(od), w, h), 0, 0);
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
   for (let k = 64; k >= 2; k /= 2) { const sw = Math.max(1, Math.round(w / k)), sh = Math.max(1, Math.round(h / k)), sm2 = mk(sw, sh), sx = sm2.getContext('2d'); sx.imageSmoothingQuality = 'high'; sx.drawImage(tc, 0, 0, sw, sh); x.drawImage(sm2, 0, 0, w, h); x.drawImage(sm2, 0, 0, w, h); }
-  x.drawImage(tc, 0, 0); x.globalCompositeOperation = 'destination-in'; x.drawImage(sil, 0, 0);
+  x.drawImage(tc, 0, 0);
+  for (let k = 0; k < 5; k++) { const cp = mk(w, h); cp.getContext('2d').drawImage(out, 0, 0); x.drawImage(cp, 0, 0); }   // 메운 자리의 반투명을 꽉 채움(덜 채워지면 표식 모양으로 옅은 유령이 비침)
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(sil, 0, 0);
   return { fore, tone: out, rgb: [r / nt, g / nt, b / nt].map(Math.round) };
 }
 const grow = (b, g, w, h) => { const x = Math.max(0, b.x - g), y = Math.max(0, b.y - g); return { x, y, w: Math.min(w, b.x + b.w + g) - x, h: Math.min(h, b.y + b.h + g) - y }; };
