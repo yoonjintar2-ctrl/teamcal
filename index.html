@@ -342,7 +342,7 @@ td.c-cell.leave.lvtop .leavetx{display:block}
 .peertag span{font-size:10px;font-weight:800;color:#fff;padding:1px 6px;border-radius:4px 4px 4px 0;box-shadow:0 1px 3px rgba(0,0,0,.2);white-space:nowrap}
 /* 다른 사람이 보고 있는 메뉴 — 그 사람 고유색 */
 .tabbar button.peertab{position:relative;box-shadow:inset 0 0 0 1.5px var(--pc);background:var(--pcs)}
-.tabbar button.peertab.on{box-shadow:inset 0 0 0 1.5px var(--pc),0 0 0 2px var(--pcs)}
+.tabbar button.peertab.on{background:var(--ink);color:var(--ink-tx);box-shadow:0 0 0 2px var(--pc)}   /* 내가 보는 메뉴(검정)는 그대로, 바깥 테두리만 상대 색 */
 .peerdots{position:absolute;top:-3px;right:-3px;display:flex;gap:1px;pointer-events:none}
 .peerdots i{width:8px;height:8px;border-radius:50%;border:1.5px solid #fff;box-sizing:content-box}
 /* ── 클로드 비서 (오리지널 8비트 픽셀 로봇) ── */
@@ -4213,7 +4213,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261211110207';
+var BUILD_ID='20261211112507';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
