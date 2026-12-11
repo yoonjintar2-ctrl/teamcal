@@ -858,7 +858,16 @@ table.data tr.picked td{background:#EDF1FF}
 .pav:first-child{margin-left:0}
 .pav:hover{transform:translateY(-2px);z-index:3}
 .pav img{position:absolute;left:50%;top:52%;width:150%;height:150%;transform:translate(-50%,-38%);object-fit:contain}
-#presence .pav.idle{opacity:.5}   /* 자리 비움 — 색은 그대로, 톤만 낮춤 */
+#presence .pav.idle{opacity:.5}
+#pvPop{position:fixed;z-index:300;display:none;min-width:150px;max-width:240px;background:#fff;border:1px solid var(--line);border-top:3px solid var(--pc,#888);
+  border-radius:10px;box-shadow:0 10px 28px rgba(16,20,28,.14);padding:9px 12px 8px;font-size:12.5px;color:var(--tx)}
+#pvPop.show{display:block}
+#pvPop .pv-h{font-weight:700;font-size:13px;margin-bottom:5px}
+#pvPop .pv-h span{font-weight:500;color:var(--tx3);font-size:11.5px}
+#pvPop .pv-r{display:flex;align-items:center;gap:6px;line-height:1.4}
+#pvPop .pv-r i{flex:none;width:7px;height:7px;border-radius:50%}
+#pvPop .pv-s{font-size:11.5px;color:var(--tx3);margin:3px 0 0 13px}
+#pvPop .pv-home{margin-top:7px;border:none;background:none;padding:0;font-size:11.5px;font-weight:600;color:var(--accent);cursor:pointer;font-family:inherit}   /* 자리 비움 — 색은 그대로, 톤만 낮춤 */
 .pav.more{display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--tx2);border-color:#D4D9DF}
 .pav .dot{position:absolute;right:-1px;bottom:-1px;width:9px;height:9px;border-radius:50%;background:#1DAE67;
   box-shadow:0 0 0 2px #fff}
@@ -2492,7 +2501,7 @@ function presenceStart(){
 function presenceTrack(){
   if(!S.pres) return;
   IDLE.sent=Date.now();
-  try{ var pr=S.pres.track({mid:S.me||null,at:Date.now(),act:IDLE.last,cell:PEER.tab==='schedule'?(PEER.my||null):null,tab:PEER.tab||'schedule',bot:BOT.on?BOT.label:null}); if(pr&&pr.catch) pr.catch(function(){}); }catch(err){}
+  try{ var pr=S.pres.track({mid:S.me||null,at:Date.now(),act:IDLE.last,cell:PEER.tab==='schedule'?(PEER.my||null):null,tab:PEER.tab||'schedule',tool:(PEER.view==='toolview'&&typeof TOOLV==='object')?TOOLV.url:null,sub:PEER.view||null,bot:BOT.on?BOT.label:null}); if(pr&&pr.catch) pr.catch(function(){}); }catch(err){}
 }
 /* ── 자리 비움 — 30분 넘게 마우스·키보드·터치가 없으면 접속자 아바타를 흐리게 ── */
 var IDLE={last:Date.now(),sent:0,MIN:30};
@@ -2534,7 +2543,7 @@ function paintPeerTabs(){
   });
 }
 /* ── 다른 사람이 보고 있는 칸 (구글 시트처럼) — 마우스를 올린 칸·편집 중인 칸을 실시간 공유 ── */
-var PEER={my:null,t:null,tab:'schedule'};
+var PEER={my:null,t:null,tab:'schedule',view:'schedule'};
 /* 자동 업데이트 봇 — 시트 반영·매주 팀점 등록 중에는 접속자 명단에 봇 아이콘 표시 (작업 후 2분간 유지) */
 var BOT={on:false,label:'',t:null};
 function botStart(label){
@@ -2595,7 +2604,7 @@ function renderPresence(){
   ids.slice(0,MAX).forEach(function(id){
     var m=memberById(id), im=idleMin(id), idle=im>=IDLE.MIN;
     var st=idle?' · 자리 비움 ('+(im>=60?Math.floor(im/60)+'시간 '+(im%60?im%60+'분':''):im+'분').trim()+'째)':' · 접속 중';
-    out+=pavHtml(m,'data-pv="'+id+'" title="'+esc(m.name)+(m.rank?' '+esc(m.rank):'')+(id===S.me?' (나)':'')+st+'"').replace('class="pav"',idle?'class="pav idle"':'class="pav"');
+    out+=pavHtml(m,'data-pv="'+id+'"').replace('class="pav"',idle?'class="pav idle"':'class="pav"');
   });
   if(ids.length>MAX) out+='<span class="pav more" title="'+ids.slice(MAX).map(function(i){return esc(memberById(i).name);}).join(', ')+'">+'+(ids.length-MAX)+'</span>';
   onlineBots().forEach(function(b){
@@ -2603,9 +2612,55 @@ function renderPresence(){
   });
   box.innerHTML=out;
 }
+/* ── 접속자 아이콘 — 올리거나 누르면 지금 무엇을 보고 있는지 작은 팝업 ── */
+var PV_TAB={schedule:'팀 스케줄',adnews:'업계 뉴스',tools:'기타 툴 게시판',food:'맛집',market:'당근',fortune:'운세',photos:'사진',weekly:'주간업무'};
+function toolNameOf(url){
+  if(!url) return '';
+  var it=[].slice.call(document.querySelectorAll('#tabs .dditem[data-url]')).filter(function(b){ return b.dataset.url===url; })[0];
+  if(it){ var b=it.querySelector('.ddtx b'); return b?b.firstChild.textContent.trim():''; }
+  var t=(S.tools||[]).filter(function(x){ return x.url===url; })[0]; return t?t.name:'';
+}
+function peerNow(mid){
+  var st={}; try{ st=S.pres?S.pres.presenceState():{}; }catch(err){}
+  var best=null;
+  Object.keys(st).forEach(function(k){ (st[k]||[]).forEach(function(p){ if(p&&p.mid===mid&&(!best||(p.at||0)>(best.at||0))) best=p; }); });
+  return best;
+}
+function pvText(mid){
+  var p=peerNow(mid)||{}, view=p.sub||p.tab||'schedule';
+  if(mid===S.me){ view=PEER.view||'schedule'; p={tool:PEER.view==='toolview'?TOOLV.url:null}; }
+  if(view==='toolview'||p.tool){ var tn=toolNameOf(p.tool); return {k:'활용 툴', v:tn?tn+' 이용 중':'툴 이용 중'}; }
+  return {k:'메뉴', v:(PV_TAB[view]||PV_TAB[p.tab]||'팀 스케줄')+' 보는 중'};
+}
+var PVP={el:null,id:null,pin:false};
+function pvShow(av,pin){
+  var id=av.dataset.pv, m=memberById(id); if(!m) return;
+  if(!PVP.el){ PVP.el=document.createElement('div'); PVP.el.id='pvPop'; document.body.appendChild(PVP.el); }
+  var im=idleMin(id), idle=im>=IDLE.MIN, t=pvText(id);
+  PVP.el.innerHTML='<div class="pv-h">'+esc(m.name)+(m.rank?' <span>'+esc(m.rank)+'</span>':'')+(id===S.me?' <span>(나)</span>':'')+'</div>'+
+    '<div class="pv-r"><i style="background:'+(idle?'var(--tx4)':sig(m))+'"></i>'+esc(t.v)+'</div>'+
+    (idle?'<div class="pv-s">자리 비움 '+(im>=60?Math.floor(im/60)+'시간 '+(im%60?im%60+'분':''):im+'분').trim()+'째</div>':'')+
+    '<button class="pv-home" data-pvh="'+esc(id)+'">프로필 보기</button>';
+  PVP.el.style.setProperty('--pc',sig(m));
+  var r=av.getBoundingClientRect(); PVP.el.classList.add('show');
+  var w=PVP.el.offsetWidth; PVP.el.style.left=Math.max(8,Math.min(window.innerWidth-w-8,r.left+r.width/2-w/2))+'px'; PVP.el.style.top=(r.bottom+8)+'px';
+  PVP.id=id; PVP.pin=!!pin;
+}
+function pvHide(force){ if(PVP.el&&(force||!PVP.pin)){ PVP.el.classList.remove('show'); PVP.id=null; PVP.pin=false; } }
+$('presence').addEventListener('mouseover',function(ev){ var p=ev.target.closest('[data-pv]'); if(p&&!PVP.pin) pvShow(p,false); });
+$('presence').addEventListener('mouseout',function(ev){ var p=ev.target.closest('[data-pv]'); if(p&&!(ev.relatedTarget&&p.contains(ev.relatedTarget))) pvHide(false); });
 $('presence').addEventListener('click',function(ev){
-  var p=ev.target.closest('[data-pv]'); if(p) openHome(p.dataset.pv);
+  var p=ev.target.closest('[data-pv]'); if(!p) return; ev.stopPropagation();
+  if(PVP.pin&&PVP.id===p.dataset.pv){ pvHide(true); return; }
+  pvShow(p,true);
 });
+document.addEventListener('click',function(ev){
+  var h=ev.target.closest&&ev.target.closest('[data-pvh]'); if(h){ var id=h.dataset.pvh; pvHide(true); openHome(id); }
+});
+document.addEventListener('pointerdown',function(ev){
+  if(PVP.pin&&!(ev.target.closest&&(ev.target.closest('#pvPop')||ev.target.closest('#presence')))) pvHide(true);
+},true);
+document.addEventListener('keydown',function(ev){ if(ev.key==='Escape') pvHide(true); });
 
 function isEditing(){
   return $('pop').classList.contains('show') ||
@@ -4158,7 +4213,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261207133317';
+var BUILD_ID='20261211110040';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -6144,8 +6199,10 @@ function goTab(name){
   queueYearRail(); renderTeamLunch(); setRoute(name);
   try{ localStorage.setItem(LS+'.tab',name); if(inArch) localStorage.setItem(LS+'.arch',name); }catch(err){}
   /* 접속자 공유 — 지금 보는 메뉴 알리기 (팀 스케줄을 떠나면 칸 표시는 지움) */
+  var _view=top, _vchg=typeof PEER==='object'&&PEER&&(PEER.view!==top||(top==='toolview'&&PEER.vurl!==TOOLV.url));
   if(top==='toolview') top='tools';
-  if(typeof PEER==='object'&&PEER&&PEER.tab!==top){
+  if(typeof PEER==='object'&&PEER){ PEER.view=_view; PEER.vurl=_view==='toolview'?TOOLV.url:null; }
+  if(typeof PEER==='object'&&PEER&&(PEER.tab!==top||_vchg)){
     PEER.tab=top; if(top!=='schedule') PEER.my=null;
     clearTimeout(PEER.t); PEER.t=setTimeout(function(){ if(typeof presenceTrack==='function') presenceTrack(); },150);
   }
