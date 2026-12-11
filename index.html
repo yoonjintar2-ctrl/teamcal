@@ -86,8 +86,8 @@ a:hover{text-decoration:underline}
 .tvpop svg{width:11px;height:11px}
 .ddtools .dditem.cur{background:var(--bg2,#F3F5F8);font-weight:700}
 /* 손님 보기 */
-.guestlogin{display:none}
-body.guest .guestlogin{display:inline-flex}
+.tbright .guestlogin{display:none!important}
+body.guest .tbright .guestlogin{display:inline-flex!important}
 body.guest #tabs>*:not(.ddtools),body.guest #tabs .ddlife,body.guest .tbright>*:not(.guestlogin),
 body.guest .ddtools .ddgrp,body.guest .ddtools .ddmore,body.guest #subnav,body.guest #verBar{display:none!important}
 body.guest .panel:not(#p-toolview){display:none!important}
@@ -4213,7 +4213,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261211110040';
+var BUILD_ID='20261211110207';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
