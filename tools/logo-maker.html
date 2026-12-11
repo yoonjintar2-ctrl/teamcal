@@ -699,7 +699,7 @@ function glassTrace(rot, cam, W, K, CX, CY, T, o, sig) {
     if (!hit) for (let i = 0, n = bul ? 150 : 72; i < n; i++) { const d = sdf(ex + rx * t, ey + ry * t, ez + rz * t); if (d < 0.0004) { hit = true; nx = gx; ny = gy; nz = gz; break; } t += d * relax; if (t > tf + 0.01) break; }
     if (!hit) continue;
     let X = ex + rx * t, Y = ey + ry * t, Z = ez + rz * t;
-    { const q = py * bw + px; uv[q * 2] = X; uv[q * 2 + 1] = Y; uw[q] = 255 * sm(0.02, 0.18, nz); bd[q * 4 + 3] = 255; }   // 윗면(둥글게 말려 내려가는 어깨까지)에 닿은 자리 — 로고가 입혀질 곳
+    { const q = py * bw + px; uv[q * 2] = X; uv[q * 2 + 1] = Y; uw[q] = 255 * (o.bulge ? sm(0.3, 0.6, nz) : sm(0.02, 0.18, nz)); bd[q * 4 + 3] = 255; }   // 윗면(둥글게 말려 내려가는 어깨까지)에 닿은 자리 — 로고가 입혀질 곳
     const c1 = Math.max(1e-4, -(rx * nx + ry * ny + rz * nz)), Fr = F0 + (1 - F0) * (1 - c1) ** 5;
     // 겉면 반사
     let qx = rx + 2 * c1 * nx, qy = ry + 2 * c1 * ny, qz = rz + 2 * c1 * nz;
@@ -830,8 +830,8 @@ function glass3d(it, o, G) {
   if (glass3d.key !== key) { glass3d.key = key; glass3d.g = glassTrace(rot, o.cam, W, K, CX, CY, T, G, tint && tint.sig); }
   const g = glass3d.g;
   const logo = () => { if (!L) return; const lc = mk(F, F), lx = lc.getContext('2d'); lx.save(); rr(lx, 0, 0, F, F * R); lx.clip(); drawLogo(lx, it, F, st.lift, 0.35, faceLight(flat ? null : o, GLOSS.glass * (flatLogo ? 0.5 : 1))); lx.restore();
-    if (G.bulge) { const lt = mk(W, W), tx = lt.getContext('2d'); warpQuad(tx, W, lc, ...quad(0)); tx.globalCompositeOperation = 'destination-in'; tx.drawImage(g.body, g.x, g.y); x.drawImage(lt, 0, 0); return; }   // 젤리: 로고는 봉긋한 윗면 아래(몸체 속)에 평평하게 — 윤곽 밖으로 나간 부분만 잘라냄
-    // 유리: 로고를 윗면에 입힘 — 화면의 점마다 그 자리에 보이는 윗면 좌표의 로고 색을 가져옴 → 둥근 모서리를 따라 말려 내려가고, 어느 방향에서도 윤곽 밖으로 삐져나오지 않음
+    // 로고를 몸체 윗면에 입힘: 화면의 점마다 그 자리에 보이는 윗면 좌표의 로고 색을 가져옴 → 유리는 둥근 모서리를 따라 말려 내려가고, 젤리는 봉긋한 곡면에 그대로 얹힘(평평하게 두면 보는 각도에 따라 곡면과 어긋나 떠 보임). 어느 방향에서도 윤곽 밖으로 삐져나오지 않음
+
     const src = lx.getImageData(0, 0, F, F).data, bw = g.under.width, bh = g.under.height, im = new ImageData(bw, bh), d = im.data, uv = g.uv, uw = g.uw;
     for (let q = 0, n = bw * bh; q < n; q++) { const wt = uw[q]; if (!wt) continue; const fx = (uv[q * 2] + 0.5) * F - 0.5, fy = (uv[q * 2 + 1] + 0.5) * F - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy);
       if (x0 < -1 || y0 < -1 || x0 >= F || y0 >= F) continue; const tx = fx - x0, ty = fy - y0; let r = 0, gg = 0, b = 0, a = 0;
