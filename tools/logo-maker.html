@@ -79,7 +79,11 @@
   .seg button{padding:4px 12px;font-size:13px;border-radius:7px}
   .seg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
   .seg button{display:inline-flex;align-items:center;gap:6px}
+  .seg.bgs{gap:4px}
+  .seg.bgs button{flex:1;min-width:0;justify-content:center;padding:4px 6px;gap:4px;white-space:nowrap}
   .dot{width:12px;height:12px;border-radius:50%;border:1px solid rgba(128,128,128,.45);flex:none}
+  .dot-clear{background:repeating-conic-gradient(#cfcfd4 0 25%,#fff 0 50%) 0 0/6px 6px}
+  .mute{opacity:.45}
   .d3 button{flex:1;min-width:0;flex-direction:column;gap:3px;padding:6px 0 5px;font-size:11.5px;letter-spacing:-0.3px}
   .d3 button[data-tex=illust]{font-size:10.5px;letter-spacing:-1.1px}
   .d3 svg{width:30px;height:30px;display:block}
@@ -146,7 +150,7 @@
     <span>방향</span><div class="seg d3"><button data-d3="">없음</button><button data-d3="A">정면</button><button data-d3="B">오른쪽</button><button data-d3="C">왼쪽</button><button data-d3="D" title="아래에서 올려다본 각도">아래</button><button data-d3="E">눕힘</button></div>
     <span>질감</span><div class="seg d3 tex"><button data-tex="base">기본</button><button data-tex="cushion">쿠션</button><button data-tex="glass">유리</button><button data-tex="jelly">젤리</button><button data-tex="illust">일러스트</button></div>
     <span>로고 돌출</span><div class="seg"><button data-lift="0">붙임</button><button data-lift="1">살짝</button><button data-lift="2">많이</button></div>
-    <span>배경</span><div class="seg"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="fill" title="남는 공간을 로고 바탕색으로 채움"><i class="dot" id="fillDot"></i>채우기</button></div>
+    <span>배경</span><div class="seg bgs"><button data-bg="white"><i class="dot" style="background:#fff"></i>흰색</button><button data-bg="black"><i class="dot" style="background:#000"></i>검정</button><button data-bg="none" title="박스 없이 로고만 · 투명 배경"><i class="dot dot-clear"></i>투명</button><button data-bg="fill" title="남는 공간을 로고 바탕색으로 채움"><i class="dot" id="fillDot"></i>채우기</button></div>
   </div>
   <div id="hist"></div>
  </div>
@@ -502,7 +506,8 @@ function rr(x, X, Y, S, r) { x.beginPath(); if (x.roundRect) x.roundRect(X, Y, S
 const sizeOf = it => (it.sc || it.rec) / 100;   // 로고 크기: 로고마다 추천값이 기본, 슬라이더로 바꾸면 그 로고에만 적용
 // 자체 바탕이 있는 꽉 찬 로고는 배경을 깔지 않음 (배경은 바탕 없는 로고 뒤에 까는 용도)
 const bgKey = it => st.bg === 'fill' && !it.canFill ? it.bg0 : st.bg || it.bg0;
-const bgOf = it => { if (!st.bg && it.full && sizeOf(it) >= 1) return null; const k = bgKey(it); return k === 'white' ? '#ffffff' : k === 'black' ? '#000000' : it.fillc; };
+const clearBg = () => st.bg === 'none';   // 투명: 박스 없이 로고만(방향·질감은 쓰지 않고 평면으로)
+const bgOf = it => { if (clearBg() || (!st.bg && it.full && sizeOf(it) >= 1)) return null; const k = bgKey(it); return k === 'white' ? '#ffffff' : k === 'black' ? '#000000' : it.fillc; };
 
 /* ---------- 조명 ----------
    빛은 화면 기준 왼쪽 위 앞에서 비춤. 입체 방향을 돌리면 면에서 본 빛·시선 각도가 달라지므로,
@@ -525,7 +530,7 @@ function faceLight(o, amt) {              // 면 기준(x 오른쪽 · y 아래 
 function render(it) {
   const S = 512, pad = st.shadow ? Math.round(S * 0.14) : 0, W = S + pad * 2, r = S * RAD() / 100, fill = bgOf(it), L = it.logo;
   const tile = mk(S, S), t = tile.getContext('2d');
-  rr(t, 0, 0, S, r); t.clip();
+  if (!clearBg()) { rr(t, 0, 0, S, r); t.clip(); }                    // 투명: 박스가 없으니 로고를 모서리로 자르지 않음
   if (fill) { t.fillStyle = fill; t.fillRect(0, 0, S, S); }
   drawLogo(t, it, S, st.lift, 0.35);                                   // 긴 변 = 박스의 n%
   const c = mk(W, W), x = c.getContext('2d');
@@ -1096,7 +1101,7 @@ function loading(d, text) { loadN = Math.max(0, loadN + d); const e = $('#load')
 function afterPaint(fn) { let done = false; const run = () => { if (done) return; done = true; fn(); }; requestAnimationFrame(() => setTimeout(run, 0)); setTimeout(run, 150); }   // 화면이 한 번 그려진 뒤 실행(탭이 가려져 있어도 멈추지 않게)
 let drawQ = null, uidN = 0;
 const drawSig = () => [cur.uid, st.tex, st.d3, st.radius, st.bg, st.shadow, !!(cur.full && sizeOf(cur) >= 1)].join('|');
-const slowDraw = () => (st.tex === 'glass' || st.tex === 'jelly' || st.tex === 'cushion') && drawSig() !== draw.sig;   // 유리·젤리는 모양이 같으면 다시 계산하지 않아 빠름(로고 크기·위치만 바꿀 때)
+const slowDraw = () => !clearBg() && (st.tex === 'glass' || st.tex === 'jelly' || st.tex === 'cushion') && drawSig() !== draw.sig;   // 유리·젤리는 모양이 같으면 다시 계산하지 않아 빠름(로고 크기·위치만 바꿀 때)
 const copyNow = () => { if (drawQ) drawQ.copy = true; else copyOut(true); };                                  // 그리기가 밀려 있으면 그린 다음 복사
 function update(copy) {
   syncUI(); saveSt();
@@ -1107,7 +1112,7 @@ function update(copy) {
   afterPaint(() => { const c = drawQ.copy; drawQ = null; try { draw(c); } finally { loading(-1); } });
 }
 function draw(copy) {
-  outC = st.d3 ? make3d(cur, V3[st.d3]) : st.tex === 'cushion' ? flatWrap(cushionFace(cur, CUSHION, 512), 'rgba(0,0,0,0.32)', 0.08, 0.045) : st.tex === 'glass' ? glass3d(cur, null) : st.tex === 'jelly' ? glass3d(cur, null, JELLY) : st.tex === 'illust' ? illust(cur, null) : render(cur);
+  outC = clearBg() ? render(cur) : st.d3 ? make3d(cur, V3[st.d3]) : st.tex === 'cushion' ? flatWrap(cushionFace(cur, CUSHION, 512), 'rgba(0,0,0,0.32)', 0.08, 0.045) : st.tex === 'glass' ? glass3d(cur, null) : st.tex === 'jelly' ? glass3d(cur, null, JELLY) : st.tex === 'illust' ? illust(cur, null) : render(cur);
   draw.sig = drawSig();
   $('#stage').replaceChildren(outC); $('#stage').classList.add('has');
   $('#copy').disabled = $('#save').disabled = false;
@@ -1325,10 +1330,10 @@ $('#copy').onclick = () => copyOut(false);
 $('#save').onclick = saveOut;
 $('#shadow').onchange = e => { snap(); st.shadow = e.target.checked ? 1 : 0; update(true); };
 document.querySelectorAll('[data-bg]').forEach(b => b.onclick = () => { if (st.bg === b.dataset.bg) return; snap(); st.bg = b.dataset.bg; update(true); });
-document.querySelectorAll('[data-tex]').forEach(b => b.onclick = () => { const v = b.dataset.tex; if (st.tex === v) return; snap(); st.tex = v; update(true); });
+document.querySelectorAll('[data-tex]').forEach(b => b.onclick = () => { const v = b.dataset.tex; if (st.tex === v && !clearBg()) return; snap(); st.tex = v; if (clearBg()) st.bg = ''; update(true); });   // 투명일 때 질감·방향을 고르면 박스가 돌아옴
 document.querySelectorAll('[data-lift]').forEach(b => b.onclick = () => { const v = +b.dataset.lift; if (st.lift === v) return; snap(); st.lift = v; update(true); });
 document.querySelectorAll('[data-d3]').forEach(b => b.onclick = () => {
-  const v = b.dataset.d3; if (st.d3 === v) return; snap(); st.d3 = v; update(true);
+  const v = b.dataset.d3; if (st.d3 === v && !clearBg()) return; snap(); st.d3 = v; if (clearBg()) st.bg = ''; update(true);
 });
 // 입체는 그리는 데 시간이 걸려, 슬라이더를 끄는 동안은 화면 갱신 주기에 맞춰 한 번씩만 그림
 let pend = 0;
@@ -1352,7 +1357,8 @@ for (const id of ['scale', 'radius']) $('#' + id).onchange = () => { dragSnap = 
 
 function syncUI() {
   $('#shadow').checked = !!st.shadow; $('#shTxt').textContent = st.shadow ? '있음' : '없음';
-  const bk = cur ? (bgOf(cur) === null ? '' : bgKey(cur)) : st.bg || 'white';
+  const bk = clearBg() ? 'none' : cur ? (bgOf(cur) === null ? '' : bgKey(cur)) : st.bg || 'white';
+  document.querySelectorAll('.d3').forEach(e => e.classList.toggle('mute', clearBg()));
   document.querySelectorAll('[data-bg]').forEach(b => b.classList.toggle('on', b.dataset.bg === bk));
   $('#fillDot').style.background = cur ? cur.fillc : '#ffffff'; document.querySelector('[data-bg="fill"]').disabled = !!cur && !cur.canFill;
   document.querySelectorAll('[data-d3]').forEach(b => b.classList.toggle('on', b.dataset.d3 === st.d3));
