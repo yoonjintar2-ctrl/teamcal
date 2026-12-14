@@ -582,6 +582,11 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('keyup', e => { if (e.code === 'Space') spaceDown = false; });
 
+/* 게이지: AI가 배경을 찾는 동안 진행률을 보여 줌. 실제 진행률을 알 수 없어 이 PC에서 지난번 걸린 시간을 기준으로 차오르다(최대 95%) 끝나면 100% */
+const gauge = { t: 0, start(tx, sub) { this.stop(); const est = (() => { try { return +localStorage.getItem('nukki.t.' + mode) || 0; } catch (e) { return 0; } })() || (mode === 'lite' ? 20000 : 6000), t0 = performance.now();
+    const tick = () => { const p = 95 * (1 - Math.exp(-2.4 * (performance.now() - t0) / est)); busy(tx + ' ' + Math.floor(p) + '%', sub, p); };
+    this.t0 = t0; tick(); this.t = setInterval(tick, 120); },
+  stop(ok) { if (!this.t) return; clearInterval(this.t); this.t = 0; if (ok) { const ms = performance.now() - this.t0; try { const k = 'nukki.t.' + mode, o = +localStorage.getItem(k) || ms; localStorage.setItem(k, Math.round(o * 0.5 + ms * 0.5)); } catch (e) {} } } };
 /* ── 결과 만들기 · 복사 · 저장 ── */
 async function ensureFin(it) {
   if (it.fin && !it.dirty) return;
@@ -635,11 +640,12 @@ async function work() {
       const th = mk(88, 88), it = { id: ++seq, src: flat || src, w, h, px, pxo, srcA, alpha: blank, alpha0: blank, undo: [], redo: [], fin: null, dirty: true, sam: null, name: (job.name || 'image').replace(/\.[^.]+$/, ''), thumb: th };
       const prev = cur; cur = it; st.view = 'edit'; st.act = 'drop'; setCanvas(); fitZoom(); syncUI();                 // 처리하는 동안 원본을 보여 줌
       const sub = (mode === 'lite' ? '화면이 잠시 멈출 수 있어요' : '보통 5~10초') + (left ? ' · 남은 사진 ' + left + '장' : '');
-      busy(eng ? '지울 영역을 찾는 중…' : 'AI 모델 준비 중…', eng ? sub : ''); await sleep(30);
+      if (eng) gauge.start('지울 영역을 찾는 중…', sub); else busy('AI 모델 준비 중…', ''); await sleep(30);
       const fbg = cut ? null : flatBg(px, w, h), key = fbg && keyOut(px, w, h, fbg);
       let done = false; const p = (cut ? Promise.resolve(srcA.slice()) : key ? Promise.resolve(key.alpha) : matte(it.src)).finally(() => done = true);   // 이미 배경이 없는 이미지는 그대로 시작
-      (async () => { while (!eng && !done) await sleep(200); if (!done) busy('지울 영역을 찾는 중…', sub); })();
-      try { it.alpha = await p; } catch (e) { cur = prev; setCanvas(); if (cur) fitZoom(); throw e; }
+      (async () => { if (gauge.t) return; while (!eng && !done) await sleep(200); if (!done) gauge.start('지울 영역을 찾는 중…', sub); })();
+      try { it.alpha = await p; } catch (e) { gauge.stop(); cur = prev; setCanvas(); if (cur) fitZoom(); throw e; }
+      if (gauge.t) { gauge.stop(!cut && !key); busy('지울 영역을 찾는 중… 100%', sub, 100); await sleep(180); }
       if (key) { const fr = fragments(it.alpha, w, h, 2); it.flat = { F: key.F, frag: fr }; it.sam = 'ready'; it.samK = fr.gw / w; it.mw = fr.gw; it.mh = fr.gh; }
       else if (!cut) sweep(it.alpha, w, h, true);                                                                          // 떨어져 있는 부스러기·잔상 정리
       it.alpha0 = it.alpha.slice();
@@ -648,7 +654,7 @@ async function work() {
       $('#hist').prepend(th); thumb(it); busy(null); if (!it.flat) samEmbed(it); setCanvas(); syncUI();
       if (!left) tip(cut ? '이미 배경이 없는 이미지예요 · 더 지울 곳만 골라 주세요' : it.flat ? '단색 배경 그림이라 배경색만 지웠어요 · 뺄 요소는 [지우기]로 누르거나 끌어 주세요' : '붉은 부분이 지워집니다 · 확인하고 [배경 지우기]를 누르세요', 4200);
     } catch (e) {
-      busy(null); console.error(e); const msg = String(e && e.message || e);
+      gauge.stop(); busy(null); console.error(e); const msg = String(e && e.message || e);
       if (/^img:/.test(msg)) toast('이미지를 열 수 없어요', 2600);
       else if (mode === 'hq') {             // 그래픽 가속 처리가 실패하면 같은 화면에서는 다시 시도해도 계속 실패함 → 다시 엶 (두 번째부터는 간이 모드)
         let n = 0; try { n = +sessionStorage.getItem('nukki.fail') || 0; sessionStorage.setItem('nukki.fail', n + 1); if (n >= 1 && !/lost/i.test(msg)) sessionStorage.setItem('nukki.mode', 'lite'); } catch (e2) {}
