@@ -26,6 +26,10 @@
   .col{display:flex;flex-direction:column;align-items:center;gap:14px}
   .side{width:340px;align-items:stretch;padding-top:88px}
   .head{text-align:center}
+  /* 아이콘 메이커 안에서 '입체·질감'으로 열렸을 때: 검색·파일 메뉴 없이 꾸미기만 */
+  #iback{display:none}
+  html.icon .head form,html.icon #open,html.icon #paste,html.icon #reset,html.icon #hist,html.icon .shbtn,html.icon .mnote,html.icon #res,html.icon #back,html.icon #clip{display:none!important}
+  html.icon #iback{display:inline-flex;margin-top:10px}
   .head .sub{margin:4px 0 0}
   @media (max-width:760px){main{flex-direction:column;align-items:center}.side{padding-top:0}}
   h1{font-size:18px;font-weight:700;margin:0}
@@ -125,7 +129,7 @@
 <button type="button" class="shbtn" id="shbtn" title="팀원이 아니어도 쓸 수 있는 이 툴의 주소를 복사해요"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.8 9.2a3 3 0 0 0 4.2 0l2.3-2.3a3 3 0 0 0-4.2-4.2l-.9.9"/><path d="M9.2 6.8a3 3 0 0 0-4.2 0L2.7 9.1a3 3 0 0 0 4.2 4.2l.9-.9"/></svg><span>외부 공유 링크 복사</span></button>
 <main>
  <div class="col">
-  <div class="head"><h1>로고 메이커</h1>
+  <div class="head"><h1>로고 메이커</h1><button type="button" id="iback">‹ 다른 아이콘 고르기</button>
   <form id="sf"><input id="q" type="search" placeholder="브랜드 이름 검색 (예: 토스, BMW)" autocomplete="off" enterkeyhint="search"><button class="pri">검색</button></form></div>
   <div class="stw">
    <div id="stage"><div id="ph">로고 이미지를 끌어놓거나<br>붙여넣기를 사용해 보세요</div></div>
@@ -1148,6 +1152,19 @@ function addImage(img, name, isSvg) {
   items.unshift(it); if (items.length > 24) items.pop().thumb.remove();
   $('#hist').prepend(th);
   cur = it; update(true);
+}
+
+/* 아이콘 메이커에서 넘겨준 아이콘으로 꾸미기(같은 화면·같은 옵션) */
+if (new URLSearchParams(location.search).get('for') === 'icon') {
+  document.documentElement.classList.add('icon'); document.title = '아이콘 꾸미기'; document.querySelector('.head h1').textContent = '아이콘 꾸미기';
+  document.querySelectorAll('.opts>span').forEach(e => e.textContent = e.textContent.replace('로고', '아이콘'));
+  $('#ph').innerHTML = '아이콘 메이커에서 고른 아이콘이<br>여기에 나와요';
+  $('#iback').onclick = () => parent.postMessage({ type: 'lm-back' }, location.origin);
+  addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.type !== 'lm-icon') return;
+    const img = new Image(); loading(1, '아이콘 준비 중…');
+    img.onload = () => afterPaint(() => { try { items.forEach(i => i.thumb.remove()); items.length = 0; addImage(img, e.data.name, true); } finally { loading(-1); } });
+    img.onerror = () => loading(-1); img.src = e.data.src; });
+  parent.postMessage({ type: 'lm-ready' }, location.origin);
 }
 
 function loadFile(f) {

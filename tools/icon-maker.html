@@ -59,6 +59,10 @@
   #stage .ph{font-size:13px;color:var(--sub);text-align:center;line-height:1.7;background:#fff;padding:8px 14px;border-radius:8px}
   .actions{display:flex;gap:8px}
   .actions button{flex:1}
+  #deco{width:100%}
+  #decoBox{position:fixed;inset:0;z-index:30;background:#fafafa;display:none}
+  #decoBox.on{display:block}
+  #decoBox iframe{width:100%;height:100%;border:0;display:block}
   .opts{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:11px 10px;align-items:center;font-size:13px}
   .opts>span{color:var(--sub)}
   #vars{display:flex;gap:4px;flex-wrap:wrap;min-height:31px;align-items:center}
@@ -95,6 +99,7 @@
   <div class="col side">
     <div id="stage"><div class="ph">검색해서 아이콘을 고르면<br>여기에 크게 보여요</div></div>
     <div class="actions"><button id="copy" class="pri" disabled>복사</button><button id="save" disabled>저장</button></div>
+    <button id="deco" disabled title="로고 메이커와 같은 옵션(방향·질감·그림자 등)으로 입체 아이콘을 만들어요">입체·질감 꾸미기 ›</button>
     <div class="opts">
       <span>스타일</span><div id="vars"><em>같은 모양의 다른 스타일</em></div>
       <span>형식</span><div class="seg"><button data-fmt="svg" title="PPT에서 색을 바꿀 수 있는 벡터 그림">SVG</button><button data-fmt="png" title="투명 배경 그림(색 변경 불가)">PNG</button></div>
@@ -104,6 +109,7 @@
     <p class="mnote flow">SM C&amp;C 광고본부 미디어 3팀에서 관리 중인 툴입니다</p>
   </div>
 </main>
+<div id="decoBox"></div>
 <div id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -238,7 +244,7 @@ const svgOf = (d, color, size) => '<svg xmlns="http://www.w3.org/2000/svg" width
 function paint() {
   if (!cur || !cur.d) return;
   $('#stage').innerHTML = svgOf(cur.d, st.color, 120);
-  $('#copy').disabled = $('#save').disabled = false;
+  $('#copy').disabled = $('#save').disabled = $('#deco').disabled = false;
   document.querySelectorAll('#res .cell').forEach(c => c.classList.toggle('on', c.dataset.id === cur.id));
   document.querySelectorAll('#vars .cell').forEach(c => c.classList.toggle('on', c.dataset.id === cur.id));
 }
@@ -292,6 +298,17 @@ $('#vars').onclick = e => { const c = e.target.closest('.cell'); if (c) pick(c.d
 document.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; keep(); syncUI(); });
 $('#copy').onclick = () => copy(false);
 $('#save').onclick = save;
+/* 입체·질감 꾸미기: 로고 메이커를 같은 화면·같은 옵션 그대로 띄우고, 고른 아이콘을 넘겨 줌 */
+let decoF = null, decoReady = false;
+const decoSend = () => { if (!decoReady || !cur) return; decoF.contentWindow.postMessage({ type: 'lm-icon', name: cur.name, src: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgOf(cur.d, st.color, 512)) }, location.origin); };
+$('#deco').onclick = () => {
+  if (!cur || !cur.d) return;
+  if (!decoF) { decoF = document.createElement('iframe'); decoF.src = 'logo-maker.html?for=icon'; decoF.allow = 'clipboard-read; clipboard-write'; decoF.title = '아이콘 꾸미기'; $('#decoBox').append(decoF); }
+  $('#decoBox').classList.add('on'); decoSend();
+};
+addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return;
+  if (e.data.type === 'lm-ready') { decoReady = true; decoSend(); }
+  if (e.data.type === 'lm-back') $('#decoBox').classList.remove('on'); });
 syncUI(); home(); $('#q').focus();
 </script>
 <script>
