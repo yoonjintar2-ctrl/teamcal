@@ -65,7 +65,7 @@
   main.deco{max-width:1440px}
   main.deco .side{display:none}
   main.deco #decoBox{display:flex}
-  .dhead{display:flex;align-items:center;justify-content:space-between;height:31px}
+  .dhead{display:flex;align-items:center;gap:10px;height:31px}
   .dhead h2{font-size:15px;font-weight:700;margin:0}
   .dhead button{padding:5px 12px;font-size:13px}
   #decoBox iframe{flex:1;min-height:0;width:100%;border:0;display:block}
@@ -75,6 +75,11 @@
   #vars{display:flex;gap:4px;flex-wrap:wrap;min-height:31px;align-items:center}
   #vars .cell{width:31px;border-radius:7px}
   #vars .cell svg{width:56%;height:56%;display:block}
+  #pal{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  #pal button{width:19px;height:19px;padding:0;border-radius:50%;border:1px solid rgba(0,0,0,.14);flex:none}
+  #pal button.on{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+  #pal .pk{background:conic-gradient(#f44,#fb0,#4c4,#3cf,#66f,#e4e,#f44);position:relative;overflow:hidden}
+  #pal .pk input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0;border:0}
   #vars em{font-style:normal;font-size:12px;color:var(--sub)}
   .hint{font-size:12px;color:var(--sub);line-height:1.6;margin:0;word-break:keep-all}
   .hint b{color:var(--ink);font-weight:600}
@@ -109,13 +114,14 @@
     <button id="deco" disabled title="로고 메이커와 같은 옵션(방향·질감·그림자 등)으로 입체 아이콘을 만들어요">입체·질감 꾸미기 ›</button>
     <div class="opts">
       <span>스타일</span><div id="vars"><em>같은 모양의 다른 스타일</em></div>
+      <span>색상</span><div id="pal"></div>
       <span>형식</span><div class="seg"><button data-fmt="svg" title="PPT에서 색을 바꿀 수 있는 벡터 그림">SVG</button><button data-fmt="png" title="투명 배경 그림(색 변경 불가)">PNG</button></div>
     </div>
     <p class="hint" id="hint"></p>
     <p class="lic">오픈소스 아이콘(Apache·MIT 라이선스): Material Symbols · Phosphor · Remix · MingCute · Fluent</p>
     <p class="mnote flow">SM C&amp;C 광고본부 미디어 3팀에서 관리 중인 툴입니다</p>
   </div>
-  <div class="col" id="decoBox"><div class="dhead"><h2>입체·질감 꾸미기</h2><button type="button" id="decoX">‹ 접기</button></div></div>
+  <div class="col" id="decoBox"><div class="dhead"><button type="button" id="decoX">‹ 접기</button><h2>입체·질감 꾸미기</h2></div></div>
 </main>
 <div id="toast"></div>
 <script>
@@ -126,8 +132,17 @@ const STYLES = [['line', '선'], ['fill', '채움'], ['thin', '얇은 선'], ['b
 const VIEW = new URLSearchParams(location.search).get('view') === 'b' ? 'shape' : 'tabs';   // 결과 보기: 스타일 탭 / 모양별 묶음
 const st = { color: '#111111', fmt: 'svg', tab: 'all' };
 try { Object.assign(st, JSON.parse(localStorage.getItem('iconmaker') || '{}')); st.tab = 'all'; } catch (e) {}
-st.color = '#111111';                                                      // 색은 고르지 않음(검정으로 내보내고, 색은 PPT에서 바꿈)
-const keep = () => { try { localStorage.setItem('iconmaker', JSON.stringify({ fmt: st.fmt })); } catch (e) {} };
+if (!/^#[0-9a-f]{6}$/i.test(st.color || '')) st.color = '#111111';         // 기본은 검정, 지난번 고른 색이 있으면 그 색
+const keep = () => { try { localStorage.setItem('iconmaker', JSON.stringify({ fmt: st.fmt, color: st.color })); } catch (e) {} };   // 형식·색상은 이 브라우저에 남겨 다음에도 그대로
+/* 색상: 팔레트에서 고르는 게 기본, 원하는 색이 없을 때만 무지개 버튼(직접 고르기) */
+const PAL = [['#111111', '검정'], ['#4b4b52', '진회색'], ['#9a9aa0', '회색'], ['#ffffff', '흰색'], ['#e53935', '빨강'], ['#fb8c00', '주황'], ['#fdd835', '노랑'], ['#2e9e5b', '초록'], ['#1e6fff', '파랑'], ['#1f3a93', '남색'], ['#7e3ff2', '보라'], ['#ec4899', '분홍']];
+function drawPal() {
+  const c = st.color.toLowerCase(), inPal = PAL.some(p => p[0] === c);
+  $('#pal').innerHTML = PAL.map(([v, n]) => '<button type="button" data-c="' + v + '" title="' + n + '" style="background:' + v + '"' + (v === c ? ' class="on"' : '') + '></button>').join('')
+    + (inPal ? '' : '<button type="button" data-c="' + c + '" title="직접 고른 색 ' + c + '" class="on" style="background:' + c + '"></button>')
+    + '<button type="button" class="pk" title="직접 고르기"><input type="color" id="pick" value="' + c + '"></button>';
+}
+function setColor(v) { st.color = v.toLowerCase(); keep(); drawPal(); if (cur && cur.d) { paint(); if ($('main').classList.contains('deco')) decoSend(); } }
 let items = [], cur = null, seq = 0;
 
 /* ---------- 한글 → 영어 검색어 ---------- */
@@ -304,6 +319,9 @@ $('#tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { s
 $('#vars').onclick = e => { const c = e.target.closest('.cell'); if (c) pick(c.dataset.id, true); };
 document.querySelectorAll('[data-fmt]').forEach(b => b.onclick = () => { st.fmt = b.dataset.fmt; keep(); syncUI(); });
 $('#copy').onclick = () => copy(false);
+$('#pal').onclick = e => { const b = e.target.closest('[data-c]'); if (b) setColor(b.dataset.c); };
+$('#pal').onchange = e => { if (e.target.id === 'pick') setColor(e.target.value); };
+drawPal();
 $('#save').onclick = save;
 /* 입체·질감 꾸미기: 로고 메이커를 같은 화면·같은 옵션 그대로 띄우고, 고른 아이콘을 넘겨 줌 */
 let decoF = null, decoReady = false;
