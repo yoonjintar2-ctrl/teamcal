@@ -60,9 +60,16 @@
   .actions{display:flex;gap:8px}
   .actions button{flex:1}
   #deco{width:100%}
-  #decoBox{position:fixed;inset:0;z-index:30;background:#fafafa;display:none}
-  #decoBox.on{display:block}
-  #decoBox iframe{width:100%;height:100%;border:0;display:block}
+  /* 입체·질감 꾸미기: 오른쪽에 로고 메이커와 같은 화면·옵션을 펼침(아이콘 목록은 그대로) */
+  #decoBox{display:none;width:780px;flex:none}
+  main.deco{max-width:1440px}
+  main.deco .side{display:none}
+  main.deco #decoBox{display:flex}
+  .dhead{display:flex;align-items:center;justify-content:space-between;height:31px}
+  .dhead h2{font-size:15px;font-weight:700;margin:0}
+  .dhead button{padding:5px 12px;font-size:13px}
+  #decoBox iframe{flex:1;min-height:0;width:100%;border:0;display:block}
+  @media (max-width:1180px){main.deco #decoBox{width:100%}main.deco{flex-direction:column;height:auto}main.deco .left{max-height:46vh}}
   .opts{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:11px 10px;align-items:center;font-size:13px}
   .opts>span{color:var(--sub)}
   #vars{display:flex;gap:4px;flex-wrap:wrap;min-height:31px;align-items:center}
@@ -108,8 +115,8 @@
     <p class="lic">오픈소스 아이콘(Apache·MIT 라이선스): Material Symbols · Phosphor · Remix · MingCute · Fluent</p>
     <p class="mnote flow">SM C&amp;C 광고본부 미디어 3팀에서 관리 중인 툴입니다</p>
   </div>
+  <div class="col" id="decoBox"><div class="dhead"><h2>입체·질감 꾸미기</h2><button type="button" id="decoX">‹ 접기</button></div></div>
 </main>
-<div id="decoBox"></div>
 <div id="toast"></div>
 <script>
 const $ = s => document.querySelector(s);
@@ -252,7 +259,7 @@ async function pick(id, auto) {
   const it = parse(id); if (!it) return; const my = ++pick.seq;
   const d0 = (await load(it.prefix, [it.name]))[it.name]; if (my !== pick.seq) return;
   if (!d0) { toast('이 아이콘을 불러오지 못했어요'); return; }
-  cur = Object.assign(it, { d: d0 }); paint(); if (auto) copy(true);
+  cur = Object.assign(it, { d: d0 }); paint(); if ($('main').classList.contains('deco')) decoSend(); else if (auto) copy(true);   // 꾸미는 중이면 고른 아이콘으로 바로 바꿔 그림
   const want = variants(it), found = [];                                   // 같은 모양의 다른 스타일
   await Promise.all(Object.keys(want).map(p => load(p, want[p]))); if (my !== pick.seq) return;
   Object.keys(want).forEach(p => want[p].forEach(n => { const d = cache[p][n], v = parse(p + ':' + n); if (d && v) found.push(Object.assign(v, { d })); }));
@@ -304,11 +311,12 @@ const decoSend = () => { if (!decoReady || !cur) return; decoF.contentWindow.pos
 $('#deco').onclick = () => {
   if (!cur || !cur.d) return;
   if (!decoF) { decoF = document.createElement('iframe'); decoF.src = 'logo-maker.html?for=icon'; decoF.allow = 'clipboard-read; clipboard-write'; decoF.title = '아이콘 꾸미기'; $('#decoBox').append(decoF); }
-  $('#decoBox').classList.add('on'); decoSend();
+  $('main').classList.add('deco'); decoSend();
 };
 addEventListener('message', e => { if (e.origin !== location.origin || !e.data) return;
   if (e.data.type === 'lm-ready') { decoReady = true; decoSend(); }
-  if (e.data.type === 'lm-back') $('#decoBox').classList.remove('on'); });
+  if (e.data.type === 'lm-back') $('main').classList.remove('deco'); });
+$('#decoX').onclick = () => $('main').classList.remove('deco');
 syncUI(); home(); $('#q').focus();
 </script>
 <script>

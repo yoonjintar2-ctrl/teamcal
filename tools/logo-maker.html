@@ -29,7 +29,10 @@
   /* 아이콘 메이커 안에서 '입체·질감'으로 열렸을 때: 검색·파일 메뉴 없이 꾸미기만 */
   #iback{display:none}
   html.icon .head form,html.icon #open,html.icon #paste,html.icon #reset,html.icon #hist,html.icon .shbtn,html.icon .mnote,html.icon #res,html.icon #back,html.icon #clip{display:none!important}
-  html.icon #iback{display:inline-flex;margin-top:10px}
+  html.icon .head,html.icon #iback{display:none!important}
+  html.icon body{background:transparent;align-items:flex-start}
+  html.icon main{padding:0 2px}
+  html.icon .side{padding-top:0}
   .head .sub{margin:4px 0 0}
   @media (max-width:760px){main{flex-direction:column;align-items:center}.side{padding-top:0}}
   h1{font-size:18px;font-weight:700;margin:0}
