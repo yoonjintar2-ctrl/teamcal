@@ -32,7 +32,11 @@
   html.icon .head,html.icon #iback{display:none!important}
   html.icon body{background:transparent;align-items:flex-start}
   html.icon main{padding:0 2px}
-  html.icon .side{padding-top:0}
+  html.icon .side{padding-top:0;width:330px}
+  html.icon main{gap:18px;flex-direction:row!important;align-items:flex-start!important}
+  html.icon .stw,html.icon #stage{width:300px;height:300px}
+  html.icon .opts{padding:12px 13px;grid-template-columns:46px minmax(0,1fr);gap:10px 8px}
+  html.icon .opts>span{white-space:nowrap}
   .head .sub{margin:4px 0 0}
   @media (max-width:760px){main{flex-direction:column;align-items:center}.side{padding-top:0}}
   h1{font-size:18px;font-weight:700;margin:0}
@@ -1160,7 +1164,7 @@ function addImage(img, name, isSvg) {
 /* 아이콘 메이커에서 넘겨준 아이콘으로 꾸미기(같은 화면·같은 옵션) */
 if (new URLSearchParams(location.search).get('for') === 'icon') {
   document.documentElement.classList.add('icon'); document.title = '아이콘 꾸미기'; document.querySelector('.head h1').textContent = '아이콘 꾸미기';
-  document.querySelectorAll('.opts>span').forEach(e => e.textContent = e.textContent.replace('로고', '아이콘'));
+  document.querySelectorAll('.opts>span').forEach(e => e.textContent = e.textContent.replace('로고 ', '').replace('모서리 굴곡', '모서리'));   // 좁은 패널이라 짧게(크기·위치·모서리·돌출)
   $('#ph').innerHTML = '아이콘 메이커에서 고른 아이콘이<br>여기에 나와요';
   $('#iback').onclick = () => parent.postMessage({ type: 'lm-back' }, location.origin);
   addEventListener('message', e => { if (e.origin !== location.origin || !e.data || e.data.type !== 'lm-icon') return;
