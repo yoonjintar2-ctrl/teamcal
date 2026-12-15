@@ -168,7 +168,7 @@ const dist = (r, g, b, c) => Math.sqrt((r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - 
 const hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 
 /* ---------- 설정 ---------- */
-const st = { shadow: 1, d3: '', tex: 'base', lift: 0, radius: 30, bg: '' };   // d3: 방향 · tex: 질감 · lift: 로고 돌출(0 붙임, 1 살짝, 2 많이)   // bg: '' = 로고마다 기본값(흰색, 흰색이 안 맞으면 추천색) · 한번 고르면 계속 유지
+const st = { shadow: 1, d3: '', tex: 'base', lift: 0, radius: 30, bg: 'fill' };   // d3: 방향 · tex: 질감 · lift: 로고 돌출(0 붙임, 1 살짝, 2 많이)   // bg: '' = 로고마다 기본값(흰색, 흰색이 안 맞으면 추천색) · 한번 고르면 계속 유지
 const DEF = { ...st };
 const RAD = () => st.radius;                                  // 모서리 굴곡(50%면 동그라미)
 const saveSt = () => {};
@@ -822,10 +822,12 @@ function glass3d(it, o, G) {
   const shc = (al) => (al *= G.shade || 1, tint) ? 'rgba(' + tint.rgb.map(v => Math.round(v * 0.45)) + ',' + Math.min(1, al * 1.5) + ')' : 'rgba(0,0,0,' + al + ')';   // 색유리는 그림자에도 색이 비침
   if (st.shadow) { x.save();
     if (flat) { x.shadowColor = shc(G.drop); x.shadowBlur = K * 0.09; x.shadowOffsetY = K * 0.045; if (G.opaque) { x.shadowOffsetX = W * 2; x.translate(-W * 2, 0); } poly(front); x.fillStyle = '#000'; x.fill(); }
-    else if (o.lay) { x.filter = 'blur(' + W * 0.016 + 'px)'; x.fillStyle = shc(0.22); poly(foot.map(([u, v]) => { const p = P(u, v, -T - 0.01); return [p[0], p[1] + W * 0.022]; })); x.fill(); }
+    else if (o.lay) { const fp = dy => foot.map(([u, v]) => { const p = P(u, v, -T); return [p[0], p[1] + W * dy]; });   // 눕힘: 바닥에 닿은 자리 바로 아래 짙고 좁은 접지 그림자 + 넓게 번지는 그림자(띄우지 않음)
+      x.filter = 'blur(' + W * 0.018 + 'px)'; x.fillStyle = shc(0.18); poly(fp(0.012)); x.fill();
+      x.filter = 'blur(' + W * 0.004 + 'px)'; x.fillStyle = shc(0.3); poly(fp(0.002)); x.fill(); }
     else { x.filter = 'blur(' + W * 0.014 + 'px)'; x.fillStyle = shc(0.13); x.beginPath(); x.ellipse((x0 + x1) / 2, yb + W * 0.05, (x1 - x0) * 0.4, W * 0.013, 0, 0, Math.PI * 2); x.fill(); }
     x.restore();
-    if ((flat || o.lay) && !G.opaque) { x.save(); x.globalCompositeOperation = 'destination-out'; x.globalAlpha = flat ? 1 : 0.6; poly(flat ? front : foot === outl ? back : foot.map(([u, v]) => P(u, v, -T))); x.fill(); x.restore(); } }
+    if ((flat || o.lay) && !G.opaque) { x.save(); x.globalCompositeOperation = 'destination-out'; x.globalAlpha = flat ? 1 : 0.45; poly(flat ? front : foot === outl ? back : foot.map(([u, v]) => P(u, v, -T))); x.fill(); x.restore(); } }
   // 로고가 유리 속에 드리우는 옅은 그림자: 앞면 바로 아래 얕은 곳에, 어느 방향에서 봐도 빛 반대편(오른쪽 아래)으로만 지게
   const L = it.logo, flatLogo = !st.lift || (it.full && sizeOf(it) >= 0.98) || (bgKey(it) === 'fill' && !it.ownBg);
   if (L && G.logoShadow && !G.opaque) { const B = 512, sh = mk(B, B), sx = sh.getContext('2d'), s = B * sizeOf(it) / Math.max(L.width, L.height), dw = L.width * s, dh = L.height * s, t = mk(B, B), tx = t.getContext('2d');
