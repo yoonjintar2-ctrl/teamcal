@@ -938,7 +938,7 @@ table.data tr.picked td{background:#EDF1FF}
 .subnav button.on{background:#fff;border-color:#fff;color:var(--ink);font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 /* 펼쳐지는 탭 표시 (▾) */
 .tabbar button .caret{display:inline-block;width:10px;height:10px;margin-left:5px;vertical-align:0;transition:transform .18s;opacity:.7}
-.tabbar button.on .caret{transform:rotate(180deg);opacity:1}
+.tabbar button.on .caret{opacity:1}
 
 /* ───────────────────────── 맛집 지도 ───────────────────────── */
 .mapwrap{position:relative;margin:0 0 16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#EEF0F3}
@@ -1362,6 +1362,20 @@ table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰
 .nymlist b{flex:0 0 30px;color:#E8C77A}
 .nyfoot{font-size:11.5px;color:#7A6A90;text-align:center;margin:14px 0 0}
 @media (max-width:760px){ .nygrid{grid-template-columns:1fr} .nyrow{flex-direction:column;align-items:flex-start;gap:6px} .nyrow>label{flex:none} .nyact{flex-wrap:wrap} .nyp b{width:48px;font-size:22px} .nymlist{grid-template-columns:1fr} }
+
+/* ── 전체 점검 보정 (2026-12-30) ── */
+.pwbox input[type=password]::placeholder{letter-spacing:0}
+@media (max-width:760px){
+  /* 팀원 편집: 이름·직급 한 줄, 출근 시간은 다음 줄에 넓게 (시간 칸이 찌그러져 값이 안 보이던 것) */
+  .grid3.mebasic{grid-template-columns:1fr 1fr}
+  .grid3.mebasic > .fld:nth-child(3){grid-column:1 / -1}
+  .lvrow{flex-wrap:wrap}
+  .lvrow input[type=date]{flex:1 1 120px;min-width:0;max-width:none!important}
+  .lvrow #mLvK{flex:1 1 100%;max-width:none!important}
+  /* 기타 툴 게시판: 칸을 찌그러뜨리지 않고 표를 옆으로 밀어서 보기 */
+  #tlList{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #tlList table.data{min-width:1080px}
+}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous">
 </head>
@@ -4245,7 +4259,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261230021500';
+var BUILD_ID='20261230022000';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -4414,7 +4428,7 @@ function openMember(id){
   $('mePwReset').style.display=(m&&S.auth&&S.auth[m.id])?'':'none';
   $('mePwReset').onclick=function(){ if(ME.id) resetPw(ME.id); };
   $('meBody').innerHTML=
-   '<div class="grid3">'+
+   '<div class="grid3 mebasic">'+
      '<div class="fld"><label>이름</label><input type="text" id="mN" value="'+esc(m?m.name:'')+'" placeholder="홍길동"></div>'+
      '<div class="fld"><label>직급</label><input type="text" id="mR" value="'+esc(m?m.rank:'')+'" list="rkList" placeholder="대리">'+
        '<datalist id="rkList">'+['인턴','사원','주임','대리','과장','차장','부장','팀장','이사'].map(function(r){return '<option>'+r+'</option>';}).join('')+'</datalist></div>'+
@@ -4424,7 +4438,7 @@ function openMember(id){
        '<span class="hint" id="mEnd" style="white-space:nowrap"></span></div></div>'+
    '</div>'+
    '<div class="fld"><label>장기 휴직 <span style="font-weight:400">· 기간 동안 팀 스케줄에 회색으로 표시 · 비우면 해제 · 끝나는 날을 비우면 계속</span></label>'+
-     '<div style="display:flex;align-items:center;gap:7px">'+
+     '<div class="lvrow" style="display:flex;align-items:center;gap:7px">'+
      '<input type="date" id="mLvF" value="'+esc((p.leave&&p.leave.from)||'')+'" style="max-width:170px"><span class="hint">~</span>'+
      '<input type="date" id="mLvT" value="'+esc((p.leave&&p.leave.to)||'')+'" style="max-width:170px">'+
      '<input type="text" id="mLvK" value="'+esc((p.leave&&p.leave.kind)||'')+'" list="lvKinds" placeholder="종류 (예: 육아휴직)" style="max-width:190px">'+
@@ -5000,7 +5014,7 @@ var FT_LINES=[
   '기다리던 회신이 생각보다 빨리 옵니다.','오늘은 듣는 쪽이 이기는 날.',
   '달달한 간식이 협업 운을 끌어올립니다.','계획은 세 줄이면 충분해요. 시작이 반!',
   '오랜만에 연락한 사람에게서 좋은 소식이.','마감 운 좋음 — 오늘 끝낼 수 있는 것부터.',
-  '작은 양보가 큰 신뢰로 돌아오는 날.','오늘 찍은 사진 한 장이 팀 사진첩의 레전드가 될지도?'];
+  '작은 양보가 큰 신뢰로 돌아오는 날.','오늘 찍은 사진 한 장이 두고두고 꺼내 볼 추억이 될지도?'];
 var FT_COLORS=['코랄','민트','라벤더','머스터드','네이비','올리브','하늘색','버건디','크림','차콜','피치','세이지'];
 var FT_DIRS=['동쪽','서쪽','남쪽','북쪽','동남쪽','서남쪽','동북쪽','서북쪽'];
 function starBar(n,max){ var h=''; for(var i=1;i<=(max||5);i++) h+='<i class="'+(i<=n?'on':'')+'">●</i>'; return '<span class="ftbar">'+h+'</span>'; }
