@@ -1377,6 +1377,10 @@ table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰
   .lvrow{flex-wrap:wrap}
   .lvrow input[type=date]{flex:1 1 120px;min-width:0;max-width:none!important}
   .lvrow #mLvK{flex:1 1 100%;max-width:none!important}
+  /* 미니홈피 머리말: '정보 편집' 버튼을 오른쪽 아래로 내려 근무시간·매너 온도 글자가 세 줄로 꺾이지 않게 / 마우스 안내 문구는 숨김 */
+  .mh-hd #mhEdit{position:absolute;right:14px;bottom:16px;margin:0!important}
+  .mh-hd > div[style*="margin-right:36px"]{display:none}
+  .sect h4 .s.hovhint{display:none}
   /* 기타 툴 게시판: 칸을 찌그러뜨리지 않고 표를 옆으로 밀어서 보기 */
   #tlList{overflow-x:auto;-webkit-overflow-scrolling:touch}
   #tlList table.data{min-width:1080px}
@@ -4269,7 +4273,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261230030000';
+var BUILD_ID='20261230031000';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -4965,7 +4969,7 @@ function openHome(id){
 
   $('mhBody').innerHTML=
     '<div id="nfBox">'+notifHtml(id)+'</div>'+
-    '<div class="sect"><h4>💚 서로 이해하기 💙<span class="s">항목 이름이나 값에 마우스를 올리면 바로 설명이 나옵니다</span></h4>'+
+    '<div class="sect"><h4>💚 서로 이해하기 💙<span class="s hovhint">항목 이름이나 값에 마우스를 올리면 바로 설명이 나옵니다</span></h4>'+
       (blind ? '<div class="hint">🔒 기존 팀원의 개인정보(생년월일 · 별자리 · MBTI · 혈액형 · 일주 · 오행 · 테토/에겐 · 좋아하는 음악)는 비공개입니다.</div>'
       : filled.length
         ? '<div class="ulist">'+rows.map(function(r){
