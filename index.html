@@ -1364,6 +1364,10 @@ table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰
 @media (max-width:760px){ .nygrid{grid-template-columns:1fr} .nyrow{flex-direction:column;align-items:flex-start;gap:6px} .nyrow>label{flex:none} .nyact{flex-wrap:wrap} .nyp b{width:48px;font-size:22px} .nymlist{grid-template-columns:1fr} }
 
 /* ── 전체 점검 보정 (2026-12-30) ── */
+.cmtag .cmsp{display:none}
+#sTbody td:has(> .notestack) .cmtag:first-child .cmsp{display:block;float:right;width:17px;height:13px}
+#sTbody td:has(> .notestack .nt:nth-child(2)) .cmtag:first-child .cmsp{width:28px}
+#sTbody td:has(> .notestack .nt:nth-child(3)) .cmtag:first-child .cmsp{width:39px}
 .nyseg[data-g="cal"]:not(:has(button[data-v="lunar"].on)) + .nychk{display:none}
 .pwbox input[type=password]::placeholder{letter-spacing:0}
 @media (max-width:760px){
@@ -3042,7 +3046,7 @@ function onLeave(m,ds){
   return ds>=lv.from&&(!lv.to||ds<=lv.to);
 }
 function memberCellHtml(m,ds,offday){
-  var _cw=S.commonsWho&&S.commonsWho[ds], _ct=_cw&&_cw.indexOf(m.id)>=0&&S.commons[ds]?'<div class="cmtag" title="공통 일정">'+esc(S.commons[ds].split('\n').join(' · '))+'</div>':'';
+  var _cw=S.commonsWho&&S.commonsWho[ds], _ct=_cw&&_cw.indexOf(m.id)>=0&&S.commons[ds]?'<div class="cmtag" title="공통 일정"><i class="cmsp"></i>'+esc(S.commons[ds].split('\n').join(' · '))+'</div>':'';
   if(offday==null) offday=offdayOf(ds);
   var en=S.sched[ds+'|'+m.id];
   return (isBirthday(m,ds)?'<span class="bdcake" title="'+esc(m.name)+' 생일">'+ICO.cake+'</span>':'')+
@@ -4265,7 +4269,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261230024000';
+var BUILD_ID='20261230025000';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
