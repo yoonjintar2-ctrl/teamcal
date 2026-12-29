@@ -2464,14 +2464,14 @@ function saveLocalSoon(){ clearTimeout(_slTimer); _slTimer=setTimeout(saveLocal,
 function queueReload(){
   clearTimeout(RT.timer);
   RT.timer=setTimeout(function(){
-    if(isEditing()){ RT.pending=true; waitEditThenReload(); return; }
+    if(isEditing()&&!document.body.classList.contains('locked')){ RT.pending=true; waitEditThenReload(); return; }   /* 로그인 창만 떠 있는 잠금 화면은 편집 중이 아님 */
     RT.pending=false; RT.last=Date.now(); sbLoadAll(true);
   },700);
 }
 function waitEditThenReload(){
   clearInterval(RT.poll);
   RT.poll=setInterval(function(){
-    if(isEditing()) return;
+    if(isEditing()&&!document.body.classList.contains('locked')) return;
     clearInterval(RT.poll); RT.pending=false; RT.last=Date.now(); sbLoadAll(true);
   },1200);
 }
@@ -4269,7 +4269,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261230025000';
+var BUILD_ID='20261230030000';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -7322,7 +7322,7 @@ function gateCheck(){
   if(!ok&&(GUEST||guestSlugUrl(INIT_HASH))){ if(!GUEST) enterGuest(guestSlugUrl(INIT_HASH)); return; }
   document.body.classList.toggle('locked',!ok);
   if(ok) return;
-  if($('mWho').classList.contains('show')) return;
+  if($('mWho').classList.contains('show')){ if(WHO.mode==='pick') drawWho(); return; }
   if(S.me&&!memberById(S.me)) S.me=null;
   WHO.target=S.me||null;
   openWho(S.me?'pw':'pick');
