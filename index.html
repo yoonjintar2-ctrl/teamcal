@@ -2717,7 +2717,8 @@ function isEditing(){
 /* ==========================================================================
    팀 스케줄 — 렌더
 ========================================================================== */
-function rangeStart(){ return addDays(new Date(),-S.pastDays); }
+var PAST_PEEK=0;   /* 검색으로 옛 날짜를 볼 때만 잠깐 펼치는 지난 행 수 — 저장하지 않음 (새로 열거나 '행 제거'를 누르면 원래대로) */
+function rangeStart(){ return addDays(new Date(),-Math.max(S.pastDays,PAST_PEEK||0)); }
 function rangeEnd(){ return addDays(new Date(),FUTURE_DAYS); }
 
 /* 네임카드 시간 — 오늘 출근시간을 바꿨거나 반차면 오늘 실제 근무시간으로 (의자 표시와 같은 기준) */
@@ -4133,7 +4134,9 @@ function savePop(){
 
 function clearPop(){
   if(!EDIT) return;
-  if(EDIT.m==='__c__'){ if($('fC'))$('fC').value=''; if($('fH'))$('fH').value=''; }
+  if(EDIT.m==='__c__'){ if($('fC'))$('fC').value=''; if($('fH'))$('fH').value='';
+    document.querySelectorAll('#fW .wchip.on').forEach(function(c){ c.classList.remove('on'); });
+    var r0=el('#fR .chip[data-r=""]'); if(r0&&!r0.classList.contains('on')) r0.click(); }
   else{
     document.querySelectorAll('#fV .chip,#fL .chip,#fA .chip').forEach(function(c){c.classList.remove('on');});
     $('fM').value=''; recalc();
@@ -4215,7 +4218,9 @@ function findRun(q){
     if(has(x)||(has(m.name)&&x)) hits.push({d:p[0],m:m.id,w:m.name,x:x});
   });
   var hol=Object.assign({},HOLIDAYS,S.holiExtra||{});
-  Object.keys(hol).forEach(function(d){ if(has(hol[d])) hits.push({d:d,m:'__c__',w:'공휴일',x:hol[d]}); });
+  var lim=fmt(rangeEnd()), oldLim=fmt(addDays(new Date(),-Math.max(S.pastDays,PAST_PEEK,60)));
+  Object.keys(hol).forEach(function(d){ if(d>=oldLim&&has(hol[d])) hits.push({d:d,m:'__c__',w:'공휴일',x:hol[d]}); });
+  hits=hits.filter(function(h){ return h.d<=lim; });   /* 표에 없는(1년 뒤 이후) 날짜는 눌러도 갈 수 없으므로 제외 */
   var t=today(), up=hits.filter(function(h){return h.d>=t;}).sort(function(a,b){return a.d<b.d?-1:1;}).slice(0,40),
       past=hits.filter(function(h){return h.d<t;}).sort(function(a,b){return a.d>b.d?-1:1;}).slice(0,30);
   FIND.hits=up.concat(past); FIND.sel=FIND.hits.length?0:-1;
@@ -4231,7 +4236,7 @@ function findRun(q){
 function findGo(h){
   if(!h) return; findClose(); goTab('schedule');
   var need=Math.ceil((parseD(today())-parseD(h.d))/864e5);
-  if(need>S.pastDays){ S.pastDays=need; saveLocal(); renderBody(); }
+  if(need>Math.max(S.pastDays,PAST_PEEK)){ PAST_PEEK=need; renderBody(); }
   setTimeout(function(){
     var tr=el('#sTbody tr[data-d="'+h.d+'"]'); if(!tr){ toast('표에 없는 날짜예요'); return; }
     tr.scrollIntoView({block:'center',behavior:'smooth'});
@@ -4259,7 +4264,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261230022000';
+var BUILD_ID='20261230023000';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -6405,15 +6410,16 @@ window.addEventListener('resize',queueLeaveLabels);
 (function(){ var _rb=renderBody; renderBody=function(){ var r=_rb.apply(this,arguments); queueLeaveLabels(); return r; }; })();
 
 /* 과거 날짜 1일 단위 */
-$('btnPastMore').onclick=function(){ S.pastDays++; saveLocal(); renderBody(); };
+$('btnPastMore').onclick=function(){ if(PAST_PEEK>S.pastDays){ PAST_PEEK++; renderBody(); return; } S.pastDays++; saveLocal(); renderBody(); };
 $('btnPastLess').onclick=function(){
+  if(PAST_PEEK>S.pastDays){ PAST_PEEK=0; renderBody(); scrollToToday(); toast('검색으로 펼쳤던 지난 날짜를 접었어요'); return; }
   if(S.pastDays<=0){ toast('오늘보다 이전 날짜가 이미 없습니다'); return; }
   S.pastDays--; saveLocal(); renderBody();
 };
 
 /* 제목 — 누르면 첫 화면(팀 스케줄 · 오늘)으로 */
 function fitTeamName(){}
-$('teamName').addEventListener('click',function(){ closeAll(); goTab('schedule'); MV.day=today(); MV.stripped=false; renderMobile(); scrollToToday(true); });
+$('teamName').addEventListener('click',function(){ closeAll(); goTab('schedule'); if(PAST_PEEK){ PAST_PEEK=0; renderBody(); } MV.day=today(); MV.stripped=false; renderMobile(); scrollToToday(true); });
 
 /* Supabase 연결 */
 function openSetup(){
