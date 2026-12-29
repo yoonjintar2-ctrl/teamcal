@@ -1120,7 +1120,7 @@ body.mv-table .mvback{display:none}   /* 모바일도 표만 사용 */
   .tbright{order:2;margin-left:auto;gap:5px}
   .tbright .presence,#btnPastLess,#btnPastMore{display:none}
   .mebtn{padding:0 6px 0 3px;height:34px}
-  .mebtn span,.mebtn svg{display:none}
+  .mebtn span:not(.pav),.mebtn svg{display:none}
   .iconbtn{width:36px;height:34px}
   .tabbar{order:3;flex:1 1 100%;border-left:none;padding:2px 0 6px;margin:0;gap:2px;
     display:grid;grid-template-columns:repeat(3,1fr);overflow:visible}
@@ -1572,8 +1572,6 @@ table.sched td.c-cell,table.sched td.c-cell .cell{cursor:pointer}   /* 아이폰
 
 <script src="config.js" onerror="window.__noConfig=1"></script>
 <script src="assets.js?v=20261001c"></script>
-<script src="avatars.js" onerror="window.__noAvatars=1"></script>
-<script src="icons.js" onerror="window.__noIcons=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 
 <script>
@@ -2133,6 +2131,8 @@ var MERGE_KEY=LS+'.merged';
 function mergeLocalToServer(d){
   if(!S.sb) return 0;
   try{ if(localStorage.getItem(MERGE_KEY)) return 0; }catch(err){}
+  /* 연결 실패 때 임시로 보여 준 기본 예시(시드)는 이관 대상이 아닙니다 — 지워진 옛 항목이 되살아나지 않게 */
+  try{ if(localStorage.getItem(LS+'.seeded')){ localStorage.setItem(MERGE_KEY,new Date().toISOString()); return 0; } }catch(err){}
 
   var jobs=[], n=0;
 
@@ -2255,10 +2255,34 @@ function sbInit(){
   catch(err){ S.sb=null; return false; }
 }
 
+/* Supabase 는 한 번에 최대 1000행까지만 돌려줍니다 — 행이 계속 쌓이는 표는 최신 날짜부터 끝까지 이어 받습니다.
+   (이어 받기에 문제가 생기면 예전처럼 한 번에 읽는 방식으로 되돌아갑니다) */
+var SB_PAGE=1000;
+var SB_PAGED={schedules:[['date',false],['member_id',true]],commons:[['date',false]],holidays:[['date',false]],
+  guestbook:[['id',false]],market_comments:[['id',false]]};
+function sbSelectAll(t){
+  var plain=function(){ return S.sb.from(t).select('*'); };
+  var ord=SB_PAGED[t]; if(!ord) return plain();
+  var out=[], total=null, guard=0;
+  function page(from){
+    var q=S.sb.from(t).select('*',{count:'exact'});
+    ord.forEach(function(o){ q=q.order(o[0],{ascending:o[1]}); });
+    return q.range(from,from+SB_PAGE-1).then(function(r){
+      if(r.error) return from>0?{data:out,error:null}:r;
+      var rows=r.data||[]; out=out.concat(rows);
+      if(typeof r.count==='number') total=r.count;
+      var more=rows.length>0&&(total!=null?out.length<total:rows.length>=SB_PAGE);
+      if(!more||++guard>=100) return {data:out,error:null};
+      return page(out.length);
+    });
+  }
+  try{ return page(0).then(function(r){ return (r&&!r.error)?r:plain(); },plain); }
+  catch(err){ return plain(); }
+}
 function sbLoadAll(silent){
   if(!S.sb) { setStat('off','미연결'); return Promise.resolve(false); }
   var T=['members','schedules','commons','holidays','market_items','market_comments','tools','foods','guestbook','settings'];
-  return Promise.all(T.map(function(t){ return S.sb.from(t).select('*'); }))
+  return Promise.all(T.map(sbSelectAll))
    .then(function(res){
       for(var i=0;i<res.length;i++) if(res[i].error) throw new Error(T[i]+': '+res[i].error.message);
       var d={}; T.forEach(function(t,i){ d[t]=res[i].data||[]; });
@@ -2299,7 +2323,8 @@ function sbLoadAll(silent){
 
       S.online=true; setStat('on','연결됨'); saveLocal(); reconcileAssets(false); renderAll();
       setTimeout(autoTeamLunch,1500);
-      RT.last=Date.now();
+      RT.last=Date.now(); RT.fail=0; clearTimeout(RT.retry);
+      if(RT.boot&&!S.rt) sbRealtime();          /* 첫 연결이 실패했다가 뒤늦게 붙은 경우 — 실시간 동기화를 이때 시작 */
       sbLoadExtras();
       if(!silent) toast('불러왔습니다');
       return true;
@@ -2307,6 +2332,13 @@ function sbLoadAll(silent){
    .catch(function(err){
       S.online=false; setStat('err','연결 실패');
       if(!silent) toast('연결 실패: '+err.message);
+      /* 일시적인 연결 실패는 잠시 뒤 스스로 다시 시도 (4초 → 8초 → … 최대 1분 간격, 8번까지) */
+      RT.fail=(RT.fail||0)+1; clearTimeout(RT.retry);
+      if(RT.fail<=8) RT.retry=setTimeout(function(){
+        if(!S.sb||S.online) return;
+        /* 로그인 창만 떠 있는 잠금 화면에서는 바로 다시 읽습니다 (창이 떠 있다고 미루면 영영 연결되지 않음) */
+        if(document.body.classList.contains('locked')) sbLoadAll(true); else queueReload();
+      },Math.min(60000,4000*Math.pow(2,RT.fail-1)));
       return false;
    });
 }
@@ -4213,7 +4245,7 @@ $('findList').addEventListener('click',function(ev){ var it=ev.target.closest('[
 document.addEventListener('click',function(ev){ if(!ev.target.closest('.findwrap')) findClose(); });
 
 /* ── 새 버전 알림 — 5분마다(창을 다시 볼 때도) 서버의 빌드 번호를 확인 ── */
-var BUILD_ID='20261211112507';
+var BUILD_ID='20261230021500';
 (function(){
   if(BUILD_ID==='dev'||!/^https?:/.test(location.protocol)) return;
   var bar=document.createElement('div'); bar.id='verBar';
@@ -4226,7 +4258,7 @@ var BUILD_ID='20261211112507';
     fetch(location.pathname+'?vc='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():''; }).then(function(t){
       var m=t&&t.match(/var BUILD_ID='(\d+)';/); if(!m||m[1]===BUILD_ID) return; nid=m[1];
       /* 창이 안 보이는 중이고 편집 중이 아니면 조용히 바로 새로고침 */
-      if(document.hidden&&!isEditing()){ go(); return; }
+      if(document.hidden&&!isEditing()&&!$('p-toolview').classList.contains('on')){ go(); return; }   /* 툴을 쓰는 중에는 자동 새로고침 안 함 — 작업하던 내용이 사라지므로 */
       if(!shown){ shown=true; bar.classList.add('show'); }
     }).catch(function(){});
   };
@@ -4279,8 +4311,7 @@ function shownMembers(){ return S.members.filter(function(m){ return !m.hidden; 
     '<div class="m-bd"><div id="tmList" style="display:flex;flex-direction:column;gap:7px"></div>'+
     '<div style="display:flex;gap:7px"><button class="btn" id="tmAdd" style="flex:1">＋ 팀원 추가</button>'+
     '<button class="btn" id="tmShuffle" title="아바타와 관심사를 전원 새로 배정합니다">🎲 전체 다시 배정</button></div>'+
-    '<div class="fld"><label>나는 누구인가요? <span style="font-weight:400">· 우측 상단 접속자 버튼과 같습니다 (댓글·방명록·평점·게시글 작성자)</span></label>'+
-    '<select id="tmMe"></select></div></div>'+
+    '</div>'+
     '<div class="m-ft"><span class="hint">순서는 표의 열 순서입니다</span><div style="flex:1"></div>'+
     '<button class="btn primary" data-close>닫기</button></div>';
   document.body.appendChild(m);
@@ -4319,10 +4350,6 @@ function renderTeamList(){
       hid.map(function(m){return row(m,-1,true);}).join('')+'</div>';
   }
   $('tmList').innerHTML=html;
-
-  $('tmMe').innerHTML='<option value="">— 선택 안 함 —</option>'+
-    S.members.map(function(m){return '<option value="'+m.id+'"'+(S.me===m.id?' selected':'')+'>'+
-      esc(m.name)+(m.hidden?' (숨김)':'')+'</option>';}).join('');
 }
 document.addEventListener('click',function(ev){
   var mv=ev.target.closest('#tmList [data-mv]');
@@ -4346,9 +4373,7 @@ document.addEventListener('click',function(ev){
   }
   var me=ev.target.closest('#tmList [data-me]'); if(me){ openMember(me.dataset.me); }
 });
-document.addEventListener('change',function(ev){
-  if(ev.target.id==='tmMe'){ setMe(ev.target.value||null); }
-});
+/* 접속자 바꾸기는 우측 상단 접속자 버튼에서만 합니다 (비밀번호 확인을 거침) */
 document.addEventListener('click',function(ev){
   if(ev.target.id==='tmAdd') openMember(null);
   if(ev.target.id==='tmShuffle'){
@@ -4946,7 +4971,7 @@ function openHome(id){
     '<div class="sect"><h4>📓 방명록<span class="s">'+S.guestbook.filter(function(g){return g.owner_id===id;}).length+'개</span></h4>'+
       '<div class="gb" id="gbList"></div>'+
       '<div class="gbform">'+
-        '<select id="gbWho">'+S.members.map(function(x){
+        '<select id="gbWho">'+S.members.filter(function(x){ return !meMember()||x.id===S.me; }).map(function(x){
           return '<option value="'+x.id+'"'+((S.me||'')===x.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>'+
         '<textarea id="gbTx" placeholder="한마디 남기기…" style="min-height:40px"></textarea>'+
         '<button class="btn primary" id="gbAdd">등록</button>'+
@@ -5376,7 +5401,7 @@ function renderGB(id){
       '<div style="flex:1;min-width:0"><div><span class="who">'+esc(w?w.name:'알 수 없음')+'</span>'+
       '<span class="when">'+ago(g.created_at)+'</span></div>'+
       '<div class="txt">'+esc(g.text)+'</div></div>'+
-      '<button class="del" data-gbdel="'+g.id+'" title="삭제">×</button></div>';
+      ((!meMember()||g.writer_id===S.me||id===S.me)?'<button class="del" data-gbdel="'+g.id+'" title="삭제">×</button>':'')+'</div>';
   }).join('') : '<div class="hint">아직 방명록이 없습니다. 첫 글을 남겨보세요.</div>';
 }
 
@@ -5384,7 +5409,7 @@ document.addEventListener('click',function(ev){
   if(ev.target.id==='mhEdit'&&HOME){ $('mHome').classList.remove('show'); openMember(HOME); return; }
   if(ev.target.id==='gbAdd'&&HOME){
     var tx=($('gbTx').value||'').trim(); if(!tx){ $('gbTx').focus(); return; }
-    var who=$('gbWho').value;
+    var who=meMember()?S.me:$('gbWho').value;
     var rec={id:Date.now(),owner_id:HOME,writer_id:who,text:tx,
              created_at:new Date().toISOString(),__local:!!S.sb};
     S.guestbook.push(rec);
@@ -5398,8 +5423,10 @@ document.addEventListener('click',function(ev){
   }
   var gd=ev.target.closest('[data-gbdel]');
   if(gd&&HOME){
-    if(!confirm('이 방명록을 삭제할까요?')) return;
     var gid=gd.dataset.gbdel;
+    var g0=S.guestbook.filter(function(g){return String(g.id)===String(gid);})[0];
+    if(meMember()&&g0&&g0.writer_id!==S.me&&g0.owner_id!==S.me){ toast('내가 쓴 글이나 내 방명록의 글만 지울 수 있어요'); return; }
+    if(!confirm('이 방명록을 삭제할까요?')) return;
     S.guestbook=S.guestbook.filter(function(g){return String(g.id)!==String(gid);});
     saveLocal(); sbDel('guestbook',{id:gid}); renderGB(HOME);
   }
@@ -5516,7 +5543,7 @@ function openItem(id){
     '</div>'+
     '<div class="fld"><label>상품 설명</label><textarea id="itDesc" style="min-height:80px" placeholder="구입 시기, 사용감, 직거래 가능 위치 등">'+esc(it?it.description:'')+'</textarea></div>'+
     (it? '<div class="fld"><label>댓글 '+cms.length+'</label><div id="itCms" style="display:flex;flex-direction:column;gap:6px"></div>'+
-         '<div class="gbform" style="margin-top:8px"><select id="cmWho">'+S.members.map(function(m){
+         '<div class="gbform" style="margin-top:8px"><select id="cmWho">'+S.members.filter(function(m){ return !meMember()||m.id===S.me; }).map(function(m){
             return '<option value="'+m.id+'"'+((S.me||'')===m.id?' selected':'')+'>'+esc(m.name)+'</option>';}).join('')+'</select>'+
          '<input type="text" id="cmTx" placeholder="문의 남기기…"><button class="btn" id="cmAdd">등록</button></div></div>' : '');
   drawItemImgs(); if(it) drawComments(it.id);
@@ -5571,7 +5598,7 @@ document.addEventListener('click',function(ev){
     if(ev.target.classList.contains('on')&&$('itFree')) $('itFree').classList.remove('on'); return; }
   if(ev.target.id==='cmAdd'&&IT.id){
     var tx=($('cmTx').value||'').trim(); if(!tx) return;
-    var who=$('cmWho').value;
+    var who=meMember()?S.me:$('cmWho').value;
     S.comments.push({id:Date.now(),item_id:IT.id,member_id:who,text:tx,created_at:new Date().toISOString()});
     if(!S.me) S.me=who;
     saveLocal();
@@ -7102,7 +7129,6 @@ function setMe(id,quiet){
   S.me=id||null; saveLocal();
   presenceTrack(); renderMe(); renderBell(); renderPresence();
   if(typeof renderMobile==='function') renderMobile();
-  var tm=$('tmMe'); if(tm) tm.value=S.me||'';
   if(!quiet){ var m=meMember(); if(m) toast(m.name+'님으로 접속했습니다'); }
   if($('p-food').classList.contains('on')) renderFoods();
 }
@@ -7473,7 +7499,7 @@ function renderAll(){
   gateCheck();
 }
 
-function seedIfEmpty(){
+function seedIfEmpty(temp){
   if(!S.tools.length) S.tools=SEED_TOOLS.map(function(r,i){
     return {id:'t_seed'+i,sort:i+1,category:r[0],name:r[1],url:r[2],login_id:r[3],login_pw:r[4],description:r[5]};});
   if(!S.foods.length) S.foods=SEED_FOODS.map(function(r,i){
@@ -7481,6 +7507,8 @@ function seedIfEmpty(){
             note:'',closed:!!r[5],hours:{open:'',close:'',bs:'',be:'',off:r[6]||[]},ratings:{}};});
   if(!S.market.length) S.market=SEED_MARKET.slice();
   if(S.members.length) return;
+  /* 서버 연결 실패로 임시로 깔아 둔 기본 예시는, 나중에 연결돼도 서버로 올리지 않도록 표시해 둡니다 */
+  if(temp){ try{ localStorage.setItem(LS+'.seeded','1'); }catch(err){} }
 
   /* 팀원 — 첨부 시트 기준 (출근시간 / 서로 이해하기) */
   var seed=[
@@ -7528,9 +7556,9 @@ function bootDone(){ var b=$('boot'); if(b) b.classList.add('done'); }
     setStat('off','연결 중…');
     var guard=setTimeout(function(){ bootDone(); }, 8000);   /* 만약을 위한 안전장치 */
     sbLoadAll(true).then(function(ok){
-      clearTimeout(guard);
+      clearTimeout(guard); RT.boot=true;
       if(ok){ sbRealtime(); }
-      else  { seedIfEmpty(); renderAll(); }   /* 연결 실패 시에만 로컬 값으로 */
+      else  { seedIfEmpty(true); renderAll(); }   /* 연결 실패 시에만 로컬 값으로 */
       applyMobileView(); openTab(); bootDone(); scrollToToday();
       setTimeout(askWhoIfNeeded,350);
     });
